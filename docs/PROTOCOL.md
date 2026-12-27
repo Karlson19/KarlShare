@@ -1,0 +1,158 @@
+# KarlShare Link Protocol, version 5
+
+One protocol, implemented once in Dart (`lib/engine/`), run by every platform.
+Versions 1 to 4 are not compatible and are refused with a clear message.
+
+| Port | Use |
+|---|---|
+| UDP 8987 | Finding devices |
+| TCP 8988 | Control link (TLS 1.3) |
+| TCP 8989 | Data streams (libsodium) |
+
+If a TCP port is taken, a device picks a free one and says so in its beacon, its
+QR code and its handshake. All integers are big-endian.
+
+## 1. Identity
+
+Each installation has one Ed25519 key pair, made on first run. **The public key
+is the device id.** Names and addresses can change; the key is who you are.
+
+## 2. Finding devices
+
+A beacon is one JSON datagram:
+
+```json
+{"k":"karlshare","v":5,"t":"here","id":"<64 hex>","name":"Ama's phone","os":"android","port":8988}
+```
+
+`t` is `here` (I exist), `who` (I exist, please answer me directly) or `bye`.
+Beacons leave through every real network interface in three ways, because
+networks block different ones:
+
+1. broadcast, to `255.255.255.255` and the subnet broadcast address
+2. multicast, to `239.255.83.75`
+3. **unicast**, asking each address in the local /24 in turn, only while someone
+   is looking at the device list. This is the one that works on iOS, which
+   blocks the other two, and on routers that drop broadcast.
+
+A beacon is a hint and is never trusted. Identity is proven in section 4.
+
+## 3. Connecting without discovery
+
+**QR code:** a link holding everything needed to connect.
+
+```
+karlshare://join?v=5&i=<id>&k=<one-time secret>&a=<ip,ip>&p=<port>&n=<name>[&s=<wifi name>&w=<wifi password>]
+```
+
+It lists every address the device has. The scanner tries them together and keeps
+the first that proves the right identity. With `s` and `w` it joins that Wi-Fi
+first.
+
+**Typed address:** `192.168.1.20` or `192.168.1.20:8988`.
+
+## 4. The control link
+
+TLS 1.3 with a throwaway certificate. TLS supplies secrecy; identity is proven
+inside it by signing the certificate this very connection used, so signatures
+cannot be replayed on another connection.
+
+Frames are a `u32` length and a JSON object with a type `t`. Before both sides
+are authenticated the limit is 64 KB; afterwards 64 MB.
+
+```
+C → S  hello  {v, commit, name, os}            commit = H(nonceC ‖ idC)
+S → C  hello  {v, id, nonce, sig, name, os, dataPort}
+                                               sig = Sign_S("KLP5-S", certS, commit, nonceS)
+C → S  auth   {id, nonce, sig, port, qr?}      sig = Sign_C("KLP5-C", certS, nonceC, nonceS, idS)
+S → C  ready
+```
+
+`H` is BLAKE2b-256. After `ready` both sides are equal: either may offer files,
+whichever of them dialled.
+
+### First meeting: the six digits
+
+If the devices have never met and no QR code was used, both show the same code:
+
+```
+code = H("KLP5-SAS", idC, idS, nonceC, nonceS, certS) mod 1,000,000
+```
+
+Someone in the middle gives the two screens different digits. The client commits
+to its nonce before seeing the server's, so an attacker gets one guess in a
+million, not unlimited tries. Files move only after **both** people confirm.
+Each device then remembers the other's key and never asks again.
+
+### QR codes skip the digits
+
+The scanner already knows the right id from the screen. It proves it saw the
+screen with `qr = H(key = k, certS, idC, nonceS)`.
+
+### Staying alive
+
+Either side sends `ping` after 3 s of silence. After 15 s with nothing received
+the link is dead and its transfers go to *reconnecting*.
+
+## 5. A transfer
+
+```
+sender                                   receiver
+offer {id, files, total, key}      →
+                                   ←     accept {id, token, have, skip}   or decline {code}
+══ data streams ══════════════════════▶
+                                   ←     got {id, b: [[file, first, count], …]}
+seal {id, files}                   →     (all of these were read, unchanged)
+                                   ←     filed {id, files}
+                                   ←     done {id}
+```
+
+- `files` is a list of `[path, size, modified]`. Paths use `/` and may hold
+  folders.
+- `have` says which blocks the receiver already holds, so **resuming is just
+  offering the same `id` again**.
+- `got` means written to disk and checked. The sender's progress bar counts only
+  these.
+- `seal` protects against a file edited while it was being sent: the sender
+  checks its size and time again before sealing it.
+- **Only `done` makes a transfer complete.**
+
+Also: `pause`, `resume`, `cancel {code}`, `drop {file, code}` (skip one file and
+carry on), `again {file, block}` (send this block again).
+
+There is no message that asks for a file or a folder listing. A connected device
+can offer files, and that is all it can do.
+
+## 6. Data streams
+
+The side that dialled the control link also opens the data streams, whichever
+way the files travel, so only one device has to be reachable.
+
+A stream opens with `"KLPD" ‖ u8 5 ‖ token[16] ‖ u16 index`. The sender then
+writes a random 16-byte prefix and records:
+
+```
+u32 length ‖ AEAD( u32 file ‖ u32 length ‖ u64 offset ‖ u64 xxh64 ‖ data )
+```
+
+- **A block is 1 MiB.** It is the unit of sending, checking, confirming and
+  resuming. Files shorter than that are one block.
+- **Cipher:** AEGIS-256 when both devices have AES hardware, otherwise
+  XChaCha20-Poly1305. Both come from libsodium.
+- **Key:** 32 random bytes, new for every offer, sent inside the TLS link.
+- **Nonce:** the random prefix, then a counter. The token and stream index are
+  authenticated with each record, so records cannot be moved between streams.
+- **xxHash64** covers the block from the sender's disk to the receiver's, and is
+  kept in the receiver's journal so a resumed file can be re-checked.
+- A record with file `0xFFFFFFFF` ends the stream.
+
+## 7. What the receiver does with a name
+
+Names come from another device, so they are treated as hostile. Each path is
+split; empty parts, `.` and `..` are dropped; characters that any supported
+system forbids become `_`; Windows device names get a prefix; long names are
+shortened. The result can only be inside the save folder.
+
+Blocks are written into a hidden folder inside the save folder and the file is
+renamed into place when whole. A half-received file is never visible under its
+real name, and an existing file is never overwritten.
