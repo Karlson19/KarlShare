@@ -505,7 +505,7 @@ class _Stage extends StatelessWidget {
     final (String title, String? more) = switch (v.state) {
       TransferState.connecting => (
         'Reaching $who',
-        'This takes a second or two.',
+        'This can take a few seconds.',
       ),
       TransferState.confirming when v.outgoing => (
         'Same digits on both screens?',
@@ -739,6 +739,8 @@ class _FileRow extends StatelessWidget {
       titleColor: status == FileStatus.skipped ? d.ink2 : null,
       support: status == FileStatus.skipped
           ? skippedText(parcel.problems[index])
+          : f.size < 0
+          ? 'Reading its size'
           : '${sizeText(f.size)}$folder',
       trailing: switch (status) {
         FileStatus.done => Icon(
