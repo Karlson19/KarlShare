@@ -194,6 +194,26 @@ void main() {
       await expectSame(f, File('${b.inbox.path}/song.mp3'));
     });
 
+    test('is dialled again as soon as it can be', () async {
+      if ((await ownAddresses()).isEmpty) return;
+      // Neither can dial the other, until one of them comes back.
+      final a = await Device.start('ama', beacons: beacons, door: shut);
+      final b = await Device.start('kofi', beacons: beacons, door: shut);
+      await a.until(
+        () => a.peers.any((p) => p.id == b.engine.id && p.nearby),
+        what: 'seeing kofi',
+      );
+      final id = send(a, ToPeer(b.engine.id), [randomFile('x', 10).path]);
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(a.transfers[id]!.state, TransferState.connecting);
+      await Wire.start(b.ready.controlPort, shut);
+      await a.reaches(
+        id,
+        TransferState.confirming,
+        limit: const Duration(seconds: 4),
+      );
+    });
+
     test('answers a stranger only while it can be seen', () async {
       if ((await ownAddresses()).isEmpty) return;
       final b = await Device.start('kofi', beacons: beacons);

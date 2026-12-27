@@ -242,8 +242,8 @@ class Wire {
     _wires.add(this);
   }
 
-  static Future<Wire> start([int? target]) async =>
-      Wire._(await ServerSocket.bind('0.0.0.0', 0))..target = target;
+  static Future<Wire> start([int? target, int port = 0]) async =>
+      Wire._(await ServerSocket.bind('0.0.0.0', port))..target = target;
 
   final ServerSocket _server;
   int? target;

@@ -409,20 +409,11 @@ class Engine {
       case ToPeer():
         final up = _links[target.id];
         if (up != null) return up;
-        final near = _discovery?.devices
-            .where((d) => d.id == target.id)
-            .firstOrNull;
+        final near = _near(target.id);
         if (near?.outdated ?? false) {
           throw const LinkFailure(Problem.outdated);
         }
-        final last = _lastPort[target.id];
-        final addresses = {
-          ...?near?.addresses,
-          ...?_book[target.id]?.addresses,
-        };
-        return _dialOrCall(target.id, [
-          for (final a in addresses) (a, near?.port ?? last ?? controlPort),
-        ]);
+        return _dialOrCall(target.id);
       case ToInvite():
         final i = Invite.parse(target.link);
         if (i == null) throw const LinkFailure(Problem.outdated, 'code');
@@ -447,39 +438,60 @@ class Engine {
 
   final Map<String, int> _lastPort = {};
 
-  bool _isNear(String peerId) =>
-      _discovery?.devices.any((d) => d.id == peerId && !d.outdated) ?? false;
+  NearbyDevice? _near(String peerId) =>
+      _discovery?.devices.where((d) => d.id == peerId).firstOrNull;
+
+  bool _isNear(String peerId) => !(_near(peerId)?.outdated ?? true);
+
+  /// Where a device is, or was last time.
+  List<(String, int)> _addressesOf(String peerId) {
+    final near = _near(peerId);
+    final port = near?.port ?? _lastPort[peerId] ?? controlPort;
+    return [
+      for (final a in {...?near?.addresses, ...?_book[peerId]?.addresses})
+        (a, port),
+    ];
+  }
 
   /// Told about the next link with a device, whichever side dialled.
   final Map<String, List<Completer<Link>>> _expected = {};
 
   /// Dials, and if that takes long or fails asks the device to dial us. Between
   /// the two, one firewall or one odd router is not enough to keep us apart.
-  Future<Link> _dialOrCall(String peerId, List<(String, int)> addresses) async {
+  Future<Link> _dialOrCall(String peerId) async {
     final won = Completer<Link>();
-    final failed = Completer<LinkFailure>();
     (_expected[peerId] ??= []).add(won);
-    unawaited(
-      _dial(addresses, expect: peerId).then<void>(
-        (link) => won.isCompleted ? null : won.complete(link),
-        onError: (Object e) => failed.complete(
-          e is LinkFailure ? e : LinkFailure(Problem.internal, '$e'),
-        ),
-      ),
-    );
-    Future<void> orAfter(Duration d, [Future<Object>? early]) =>
-        Future.any([won.future, ?early, Future<void>.delayed(d)]);
+    LinkFailure? failure;
+    Future<void> dial() async {
+      failure = null;
+      try {
+        final link = await _dial(_addressesOf(peerId), expect: peerId);
+        if (!won.isCompleted) won.complete(link);
+      } on LinkFailure catch (e) {
+        failure = e;
+      }
+    }
+
+    Future<void> orAfter(int ms, [Future<void>? early]) => Future.any([
+      won.future,
+      ?early,
+      Future<void>.delayed(Duration(milliseconds: ms)),
+    ]);
     try {
-      await orAfter(const Duration(milliseconds: 1200), failed.future);
+      var dialling = dial();
+      await orAfter(1200, dialling);
       // A cheap phone that has just started needs several seconds to answer.
       for (var i = 0; i < 12 && !won.isCompleted && !_stopped; i++) {
         // Once near it stays worth asking: its beacons may be late as well.
         if (i == 0 && !_isNear(peerId)) break;
         _discovery!.call(peerId);
-        await orAfter(const Duration(seconds: 1));
+        await orAfter(1000);
+        // Its Wi-Fi may be back by now, perhaps with another address.
+        if (failure != null && i.isOdd) dialling = dial();
       }
-      if (won.isCompleted) return await won.future;
-      return await Future.any([won.future, failed.future.then((e) => throw e)]);
+      if (!won.isCompleted) await Future.any([won.future, dialling]);
+      if (!won.isCompleted) throw failure!;
+      return await won.future;
     } finally {
       _discovery?.stopCalling(peerId);
       _expected[peerId]?.remove(won);
