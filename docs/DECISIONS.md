@@ -40,3 +40,49 @@ address in turn works everywhere, including on iOS.
 
 **Consent every time, digits only once.** A new device shows six digits on both
 screens. A known one asks for a tap. "Always accept from this device" is opt-in.
+
+**No forced write to the disk after each file.** The system is left to write when it
+likes, as nearly every program that copies files does, because forcing it makes
+the sender wait for the slowest part of a cheap phone. How much time this saves
+was not measured. What it can cost: if the power goes within seconds of a file
+arriving, that file can be damaged although both screens said it arrived.
+
+**A name that looks free may not be.** Android hides files that an earlier
+install of the app made, so the check says "free" and the rename then fails. The
+engine tries the next name instead of leaving the file out.
+
+## The app
+
+**`ValueNotifier` and one scope object, no state library.** The engine already
+owns the state and reports every change. The app needs something that listens and
+redraws, which Flutter has. *Turned down:* Riverpod and go_router, which 1.5 used.
+There are about ten screens and one of them is home.
+
+**A cloth instead of an avatar.** The pattern comes from the device's public key,
+so it cannot be chosen, copied by picking the same picture, or run out. It is an
+aid for the eye only. The six digits are what proves who is there.
+
+**The home screen is the app.** No tabs. People open it to do one thing, and both
+halves of that thing are on the first screen.
+
+**The mark is two half circles, not a letter.** Two earlier marks, a K woven as
+cloth and a K folded from a ribbon, were turned down by the owner. This one is one
+whole cut once, with each half slid past the other: it says "share" without a
+letter, works in one colour and still reads at 16 pixels. No trademark search was
+done.
+
+**The opening hides the start instead of adding to it.** The engine and the home
+screen get ready behind it, a tap ends it, and it is short when files are waiting.
+
+**On Android the engine belongs to the process, not to the window.** A foreground
+service keeps the process, the Wi-Fi and the processor awake while files move, so
+closing the window or turning off the screen does not stop them.
+
+**The Mac app is not sandboxed.** Files go to any folder the person picked and a
+transfer can be carried on the next day, both of which the sandbox forbids
+without extra bookkeeping. The App Store would need that work first.
+
+**Hive stays, for history.** It is what 1.5 used, so old history is kept.
+
+**Kotlin, Gradle and the Android plugin were moved to current versions**, because
+current versions of the plugins the app uses ask for them.

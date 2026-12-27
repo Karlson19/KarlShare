@@ -16,20 +16,54 @@ Every device has its own pattern, made from its key. The same device always look
 the same, and two devices will not share one by accident. That replaces cartoon
 avatars. It helps the eye; the proof of who someone is stays with the key itself.
 
+On the home screen the cloths hang from a rod, one for each device nearby, and
+drop into place when a device is found. They are the buttons: tap one to send
+there, or on a computer drop files on it.
+
 The cloth is the one loud thing. Everything around it is quiet, standard and easy
 to use.
 
+## The mark
+
+One whole, cut once, each half slid past the other: something of yours, moving to
+someone else, and both still one piece. It is two flat half circles, white and
+gold on indigo. It is not a letter with decoration, it has no texture, and it
+still reads at 16 pixels and in one colour.
+
+`lib/design/mark.dart` draws it, and everything else comes from there: the icons
+(`tool/draw_icon_test.dart`), the opening, and the row in settings. The halves
+have moved half a radius each, along a cut at 45 degrees. In one colour a small gap
+keeps them apart. Never outline it, shade it, or put it on a pattern.
+
+It has its own three colours, `#1B2583`, `#FFFFFF` and `#FFB92E`, used nowhere else
+in the app.
+
+## The opening
+
+`lib/screens/opening.dart`. The system shows a white disc on the mark's indigo.
+The app takes over from exactly that picture, cuts the disc into the mark, says
+the name, and then the screen itself opens along the same cut, with the app
+behind it.
+
+- About a second and a half, and it adds no waiting: the app gets ready behind it.
+- A tap ends it. It is short when files or a link are waiting.
+- It counts frames, not only time, so a slow phone shows it slower instead of
+  skipping it.
+- With reduced motion the mark stands still and fades.
+
 ## Colour
 
-Named after what they are. Values live in `lib/design/theme.dart`.
+Named after what they are for. Values live in `lib/design/theme.dart`.
 
 | Name | Light | Dark | Job |
 |---|---|---|---|
-| ground | `#EDF0F7` | `#0C1130` | Behind everything: bleached cotton, or the dye vat |
-| surface | `#FFFFFF` | `#161D45` | Lists, sheets |
-| sunk | `#E3E8F2` | `#0F1538` | Fields and empty tracks |
-| ink, ink2, ink3 | `#141A3D` `#48507A` `#5A628C` | `#F0F2FB` `#B0B8E0` `#8C95C4` | Text: say, support, aside |
-| field | `#25317A` | `#1D2763` | The indigo region: you, and any transfer |
+| ground | `#EDF0F7` | `#080C24` | Behind everything |
+| surface | `#FFFFFF` | `#0C1130` | Lists, sheets, the side column |
+| sunk | `#E3E8F2` | `#212B5E` | Fields and quiet buttons |
+| ink, ink2, ink3 | `#141A3D` `#48507A` `#5A628C` | `#F0F2FB` `#B0B8E0` `#939CCB` | Text: say, support, aside |
+| field | `#D9E1F6` | `#151D4E` | The wall the cloth hangs against |
+| fieldRaised | `#F4F7FE` | `#27326F` | Buttons and cards on that wall |
+| primary | `#25317A` | `#E7EBFA` | The one main button |
 | thread | `#FFBE3D` | same | One job: this needs an answer from you |
 | done | `#14724A` | `#6CD9A5` | Arrived |
 | fail | `#B3243A` | `#FF9AA5` | Did not work |
@@ -37,7 +71,8 @@ Named after what they are. Values live in `lib/design/theme.dart`.
 Light and dark follow the phone: people use this in full sun in a courtyard and in
 a dark hostel room.
 
-All text is at least 4.5:1 on every ground it sits on.
+All text is at least 4.5:1 on every ground it sits on, and a test checks that
+(`test/access_test.dart`).
 
 ## Type
 
@@ -46,29 +81,37 @@ one with the letters people's names need here, Ɛ Ɔ Ŋ Ɖ Ƒ Ɣ Ʋ. Weight and 
 the work: 800 for the one thing on a screen, 600 for names and buttons, 400 to 500
 for the rest. Numbers that change have equal widths.
 
-Sizes: 13, 15, 17, 22, 30, 44, and 64 for the number on a wide screen.
+Sizes: 13, 15, 17, 22, 30, 44, and 64 for the number on a wide screen. A headline
+takes the largest of these at which its longest word still fits, so a long name or
+large system letters never break a word.
 
 ## Space and shape
 
 Steps of 4. 20 at the screen edge, 32 between groups, 12 inside a row. Rows are 64
 high; anything you can tap is at least 48.
 
-Corners: 14 for buttons and fields, 24 for sheets and panels. Cloth has none: it is
-cut straight.
+Corners: 16 for buttons, 14 for fields, 24 for sheets and panels. Cloth has none:
+it is cut straight.
 
-Depth comes from tone, not shadow.
+Depth comes from tone. Only the cloth has a shadow, because it hangs.
+
+There is no navigation bar. The home screen is the app; everything else is one
+step from it and goes back to it. From 840 wide, what was sent lately moves into a
+column of 400 beside the cloth.
 
 ## Motion
 
-- A block lands: its cell fades in over 220 ms.
-- Looking for devices: one shuttle passes along the bare threads.
-- Finished: one line of light crosses the cloth, once.
+- A device appears: its cloth drops from the rod, swings and settles.
+- A block lands: its cell of the cloth is woven in.
+- Something is still coming: a shuttle runs along the edge being woven.
+- Finished: the cloth comes off the loom, once.
 - Pressing: 0.97 in 120 ms.
 - Screens use the platform's own transition.
 
-Only opacity and position move. The cloth is two small images drawn in up to 120
-pieces, in its own layer, and stops drawing when nothing changes. With reduced
-motion on, things appear without travelling.
+The cloth is a mesh drawn over two small images, in a layer of its own. It stops
+computing when it hangs still. While files move, the loom redraws at most every
+40 ms, and only if at least a pixel has changed: drawing must never take power
+from sending. With reduced motion on, things appear without travelling.
 
 ## Words
 

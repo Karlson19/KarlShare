@@ -1,19 +1,26 @@
 # KarlShare interface system
 
-Read `DESIGN.md` first: it holds the idea, the colours, the type and the motion.
-This file holds the measurements that repeat.
+Read `DESIGN.md` first: it holds the idea, the mark, the colours, the type and the
+motion. This file holds the measurements that repeat.
 
-- **Depth:** tone only. ground, then surface. No shadows, except the system's own
-  on menus.
+- **Depth:** tone only. ground, then surface; field, then fieldRaised. The cloth is
+  the only thing with a shadow.
 - **Base unit:** 4. Screen edge 20 (phone), 40 (wide). Between groups 32.
-- **Row:** 64 high, 12 between parts, title 17/600, second line 15/400 ink2.
+- **Row** (`KsRow`): 64 high, 12 between parts, title 17/600, second line 15/400
+  ink2.
 - **Swatch:** the device's cloth, 40 by 40 in rows, straight corners.
-- **Main button:** 56 high, corner 14, 17/600, fills the width on phones.
-- **Second button:** same size, tone instead of fill.
+- **Button** (`KsButton`): 56 high, 64 on home and welcome, corner 16, 17/600, fills
+  the width on phones. One main button on a screen; the others in tone.
 - **Chip and small button:** 40 high inside a 48 target.
-- **Sheet:** corner 24 at the top, 20 padding, the action last.
-- **Wide layout from 840:** rail 232, content up to 1120, side column 360.
-- **Focal point per screen:** home, the send button; choosing, the pictures;
-  transfer, the cloth; question, the name of who is asking; code, the digits.
+- **Sheet:** corner 24 at the top, 20 padding, scrolls when it must, the action last.
+- **Wall** (`Wall`): the field behind cloth, to the screen's edges, with the panel
+  below it cornered at 24.
+- **Headline** (`Headline`): picks its own size. Give it `width` inside
+  `IntrinsicHeight`.
+- **Wide layout from 840:** the wall takes the room, the side column is 400.
+- **Focal point on each screen:** home, the cloths; choosing, the pictures;
+  transfer, the loom; question, the name of who is asking; code, the digits.
 - **One yellow thing at a time.** If two things need an answer, the first in line
   is yellow.
+- **Every screen is drawn by tests** in both themes, at 375 and 1440 wide, and
+  checked at 320 wide and with letters twice the size: `test/`.
