@@ -3,8 +3,8 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  connectivity_plus
-  nsd_windows
+  desktop_drop
+  file_selector_windows
   permission_handler_windows
 )
 
