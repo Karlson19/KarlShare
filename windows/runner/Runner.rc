@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.karlshare" "\0"
-            VALUE "FileDescription", "karlshare" "\0"
+            VALUE "CompanyName", "Karlson Achegeba" "\0"
+            VALUE "FileDescription", "KarlShare" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "karlshare" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.karlshare. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Karlson Achegeba" "\0"
             VALUE "OriginalFilename", "karlshare.exe" "\0"
-            VALUE "ProductName", "karlshare" "\0"
+            VALUE "ProductName", "KarlShare" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

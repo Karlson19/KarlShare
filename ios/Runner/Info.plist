@@ -3,27 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Karlshare uses your local network to discover and connect to nearby devices for file sharing.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_karlshare._tcp</string>
-		<string>_karlshare-mc._tcp</string>
-		<string>_karlshare-mc._udp</string>
-	</array>
+	<string>KarlShare finds devices near you and sends files straight to them. Nothing goes to the internet.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Karlshare uses the camera to scan QR codes for instant device pairing.</string>
+	<string>KarlShare reads the code on the other device to connect to it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Karlshare needs access to your photos to share them with nearby devices.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Karlshare uses Bluetooth to discover nearby devices for sharing.</string>
-	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Karlshare uses Bluetooth to be discovered by nearby devices.</string>
+	<string>KarlShare shows your photos and videos so that you can choose what to send.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Karlshare</string>
+	<string>KarlShare</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,7 +21,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>karlshare</string>
+	<string>KarlShare</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -40,7 +30,13 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
