@@ -471,6 +471,59 @@ Future<Ks> madeUp() async {
     ..onEvent(PeersChanged(people));
 }
 
+/// Shows one of the [scenes] and waits until every cloth has come to rest.
+Future<GlobalKey> show(
+  WidgetTester tester,
+  Scene scene,
+  Size size, {
+  required String os,
+  Brightness brightness = Brightness.light,
+  double scale = 1,
+  double text = 1,
+  EdgeInsets inset = EdgeInsets.zero,
+  int frames = 170,
+}) async {
+  Ks.os = os;
+  tester.view
+    ..physicalSize = size * scale
+    ..devicePixelRatio = scale
+    ..padding = FakeViewPadding(
+      top: inset.top * scale,
+      bottom: inset.bottom * scale,
+    );
+  tester.platformDispatcher
+    ..platformBrightnessTestValue = brightness
+    ..textScaleFactorTestValue = text;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final ks = (await tester.runAsync(madeUp))!;
+  final page = await scene.$2(ks);
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: key,
+      child: KsScope(
+        ks: ks,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ksTheme(Dyes.light, Brightness.light),
+          darkTheme: ksTheme(Dyes.dark, Brightness.dark),
+          home: page,
+        ),
+      ),
+    ),
+  );
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  return key;
+}
+
+Future<void> leave(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
 /// Draws all [scenes] at [size] in both themes.
 void drawAll(
   String device,
@@ -483,42 +536,21 @@ void drawAll(
   final out = Directory('build/screens')..createSync(recursive: true);
   setUpAll(loadFonts);
 
-  for (final (name, make) in scenes) {
-    if (only != null && !only.contains(name)) continue;
+  for (final scene in scenes) {
+    if (only != null && !only.contains(scene.$1)) continue;
     for (final brightness in Brightness.values.reversed) {
-      testWidgets('$name on a $device, ${brightness.name}', (tester) async {
-        Ks.os = os;
-        tester.view
-          ..physicalSize = size * scale
-          ..devicePixelRatio = scale
-          ..padding = FakeViewPadding(
-            top: inset.top * scale,
-            bottom: inset.bottom * scale,
-          );
-        tester.platformDispatcher.platformBrightnessTestValue = brightness;
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-        final ks = (await tester.runAsync(madeUp))!;
-        final page = await make(ks);
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: key,
-            child: KsScope(
-              ks: ks,
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: ksTheme(Dyes.light, Brightness.light),
-                darkTheme: ksTheme(Dyes.dark, Brightness.dark),
-                home: page,
-              ),
-            ),
-          ),
+      testWidgets('${scene.$1} on a $device, ${brightness.name}', (
+        tester,
+      ) async {
+        final key = await show(
+          tester,
+          scene,
+          size,
+          os: os,
+          brightness: brightness,
+          scale: scale,
+          inset: inset,
         );
-        // Long enough for every cloth to come to rest.
-        for (var i = 0; i < 170; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
         await tester.runAsync(() async {
           final box =
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -527,12 +559,11 @@ void drawAll(
           );
           final png = await image.toByteData(format: ui.ImageByteFormat.png);
           File(
-            '${out.path}/${name}_${device}_${brightness.name}.png',
+            '${out.path}/${scene.$1}_${device}_${brightness.name}.png',
           ).writeAsBytesSync(png!.buffer.asUint8List());
           image.dispose();
         });
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(const Duration(seconds: 5));
+        await leave(tester);
       });
     }
   }

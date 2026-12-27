@@ -68,12 +68,7 @@ class _ReceiveState extends State<Receive> {
           final head = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Ready to receive',
-                style: (wide ? Type.giant : Type.huge).copyWith(
-                  color: d.onField,
-                ),
-              ),
+              const Headline('Ready to receive'),
               const SizedBox(height: 8),
               Text(
                 hosted != null

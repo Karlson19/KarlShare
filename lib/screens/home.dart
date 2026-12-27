@@ -426,11 +426,9 @@ class _Headline extends StatelessWidget {
               key: ValueKey(title),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                Headline(
                   title,
-                  style: (wide ? Type.giant : Type.huge).copyWith(
-                    color: d.onField,
-                  ),
+                  width: MediaQuery.sizeOf(context).width - (wide ? 480 : 40),
                 ),
                 if (help != null) ...[
                   const SizedBox(height: 8),

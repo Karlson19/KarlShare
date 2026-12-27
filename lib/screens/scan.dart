@@ -138,7 +138,7 @@ class WifiWords extends StatelessWidget {
                 style: Type.support.copyWith(color: context.dyes.ink2),
               ),
             ),
-            Expanded(child: SelectableText(value, style: Type.name)),
+            Expanded(child: Text(value, style: Type.name)),
             IconButton(
               icon: const Icon(Icons.copy_rounded, size: 20),
               tooltip: 'Copy ${name == 'Wi-Fi' ? 'the name' : 'the password'}',

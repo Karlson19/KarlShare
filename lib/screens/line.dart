@@ -73,13 +73,14 @@ class _PeerLineState extends State<PeerLine> {
   @override
   Widget build(BuildContext context) {
     final ks = context.ks;
+    final height = PeerLine.heightFor(context, widget.cloth.height) - 5;
     return SizedBox(
-      height: PeerLine.heightFor(context, widget.cloth.height),
+      width: double.infinity,
       child: Stack(
         children: [
           const Positioned(top: 0, left: 0, right: 0, child: Rod()),
-          Positioned.fill(
-            top: 5,
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
             child: ListenableBuilder(
               listenable: Listenable.merge([ks.peers, ks.me, ks.fault]),
               builder: (context, _) {
@@ -88,8 +89,17 @@ class _PeerLineState extends State<PeerLine> {
                   duration: const Duration(milliseconds: 240),
                   switchInCurve: Ease.out,
                   child: near.isEmpty
-                      ? _alone(context, ks.me.value?.id)
-                      : _list(context, near),
+                      // With large letters the words need more than the cloth.
+                      ? ConstrainedBox(
+                          key: const ValueKey('alone'),
+                          constraints: BoxConstraints(minHeight: height),
+                          child: _alone(context, ks.me.value?.id),
+                        )
+                      : SizedBox(
+                          key: const ValueKey('line'),
+                          height: height,
+                          child: _list(context, near),
+                        ),
                 );
               },
             ),
@@ -102,7 +112,6 @@ class _PeerLineState extends State<PeerLine> {
   Widget _alone(BuildContext context, String? me) {
     final d = context.dyes;
     return Padding(
-      key: const ValueKey('alone'),
       padding: EdgeInsets.symmetric(horizontal: context.isWide ? 40 : 20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +156,6 @@ class _PeerLineState extends State<PeerLine> {
   }
 
   Widget _list(BuildContext context, List<PeerView> near) => ListView.separated(
-    key: const ValueKey('line'),
     controller: _scroll,
     scrollDirection: Axis.horizontal,
     clipBehavior: Clip.none,
@@ -201,6 +209,7 @@ class _PeerClothState extends State<_PeerCloth> {
           '${p.name}, ${osText(p.os)}'
           '${p.outdated ? ', has an old version of KarlShare' : ''}',
       onTap: _pick,
+      onLongPress: line.onMore == null ? null : () => line.onMore!(p),
       excludeSemantics: true,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
@@ -282,7 +291,12 @@ Future<void> showPeer(BuildContext context, PeerView p) => context.isWide
           ),
         ),
       )
-    : showModalBottomSheet(context: context, builder: (_) => _PeerSheet(p));
+    : showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => _PeerSheet(p),
+      );
 
 class _PeerSheet extends StatelessWidget {
   const _PeerSheet(this.first);
@@ -296,7 +310,7 @@ class _PeerSheet extends StatelessWidget {
         valueListenable: ks.peers,
         builder: (context, _, _) {
           final p = ks.peerById(first.id) ?? first;
-          return Padding(
+          return SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,

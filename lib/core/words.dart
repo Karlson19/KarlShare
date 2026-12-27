@@ -59,8 +59,9 @@ String leftText(int? seconds) {
 
 String tookText(double seconds) {
   if (seconds < 1) return 'under a second';
-  if (seconds < 60) return count(seconds.round(), 'second');
-  final m = seconds ~/ 60, s = (seconds % 60).round();
+  final all = seconds.round();
+  if (all < 60) return count(all, 'second');
+  final m = all ~/ 60, s = all % 60;
   if (m < 60) return s == 0 ? count(m, 'minute') : '$m min $s s';
   return '${m ~/ 60} h ${m % 60} min';
 }
