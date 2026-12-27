@@ -1,0 +1,309 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+/// A piece of cloth that hangs from a rod: a grid of points held together by
+/// threads, moved by gravity, air and fingers.
+///
+/// Small on purpose. A cloth is about 200 points, takes well under a
+/// millisecond a frame on a slow phone, and falls asleep when it stops moving.
+class Drape {
+  Drape({
+    required this.width,
+    required this.height,
+    this.cols = 15,
+    this.rows = 12,
+    this.fullness = 1.17,
+    int seed = 1,
+  }) : _now = Float64List(cols * rows * 3),
+       _before = Float64List(cols * rows * 3),
+       _pin = Float64List(cols * 2),
+       _dx = width * fullness / (cols - 1),
+       _dy = height / (rows - 1) {
+    final random = Random(seed);
+    // More cloth than rod makes folds. This many waves of this depth use up
+    // exactly the extra length.
+    final folds = max(1.5, width / 58) + random.nextDouble() * .5;
+    final k = folds * 2 * pi / width;
+    final depth = 2 * sqrt(max(0, fullness - 1)) / k;
+    final turn = random.nextDouble() * 2 * pi;
+    for (var c = 0; c < cols; c++) {
+      final x = c / (cols - 1) * width;
+      _pin[c * 2] = x;
+      _pin[c * 2 + 1] = depth * sin(k * x + turn);
+    }
+    hang();
+  }
+
+  final double width;
+  final double height;
+  final int cols;
+  final int rows;
+  final double fullness;
+
+  final Float64List _now;
+  final Float64List _before;
+  final Float64List _pin;
+  final double _dx;
+  final double _dy;
+  double _wind = 0;
+  int _quiet = 0;
+
+  bool get asleep => _quiet > 24;
+
+  double x(int c, int r) => _now[(r * cols + c) * 3];
+  double y(int c, int r) => _now[(r * cols + c) * 3 + 1];
+  double z(int c, int r) => _now[(r * cols + c) * 3 + 2];
+
+  /// Straight down, at rest.
+  void hang() => _place((r) => r * _dy, 1);
+
+  /// Rolled up at the rod, about to be let down.
+  void gather() {
+    _out = .06;
+    _place((r) => r * _dy * _out, 1);
+  }
+
+  /// Flat, as it comes off the loom.
+  void flat() => _place((r) => r * _dy, 0);
+
+  void _place(double Function(int row) at, double folded) {
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final i = (r * cols + c) * 3;
+        _now[i] = _before[i] = _pin[c * 2];
+        _now[i + 1] = _before[i + 1] = at(r);
+        _now[i + 2] = _before[i + 2] = _pin[c * 2 + 1] * folded;
+      }
+    }
+    _hold = folded;
+    _quiet = 0;
+  }
+
+  /// How far the rod's folds have formed, 0 to 1.
+  double _hold = 1;
+
+  /// How much of the length has come off the roll, 0 to 1.
+  double _out = 1;
+
+  void wake() => _quiet = 0;
+
+  /// A breath of air from one side; -1 to 1 is gentle.
+  void gust(double force) {
+    _wind += force;
+    _quiet = 0;
+  }
+
+  /// A finger, or a pointer, moving over it.
+  void push(double px, double py, double vx, double vy, {double reach = 46}) {
+    for (var i = cols * 3; i < _now.length; i += 3) {
+      final dx = _now[i] - px, dy = _now[i + 1] - py;
+      final near = 1 - (dx * dx + dy * dy) / (reach * reach);
+      if (near <= 0) continue;
+      _before[i] -= vx * near * .5;
+      _before[i + 1] -= vy * near * .25;
+      _before[i + 2] += near * 1.6; // Pressed away from us.
+    }
+    _quiet = 0;
+  }
+
+  /// The rod itself jerked sideways, as when a list of cloths is dragged.
+  void shake(double vx) {
+    for (var r = 1; r < rows; r++) {
+      final much = vx * r / rows;
+      for (var c = 0; c < cols; c++) {
+        final i = (r * cols + c) * 3;
+        _before[i] += much;
+        _before[i + 2] += much * .3 * (c.isEven ? 1 : -1);
+      }
+    }
+    _quiet = 0;
+  }
+
+  static const _tick = 1 / 60;
+  static const _gravity = 1900 * _tick * _tick;
+  double _left = 0;
+
+  /// Moves on by [dt] seconds, in even steps so it feels the same on a 60 and
+  /// a 120 Hz screen.
+  void advance(double dt) {
+    _left = min(_left + dt, _tick * 3);
+    while (_left >= _tick) {
+      _left -= _tick;
+      _step();
+    }
+  }
+
+  void settle([int steps = 160]) {
+    for (var i = 0; i < steps; i++) {
+      _step();
+    }
+  }
+
+  void _step() {
+    final p = _now, q = _before;
+    if (_hold < 1) _hold = min(1, _hold + _tick / .5);
+    if (_out < 1) _out = min(1, _out + _tick / .42 * (.35 + _out));
+    final down = _dy * _out;
+    _wind *= .965;
+    final windX = _wind * .22, windZ = _wind * .5;
+    var fastest = 0.0;
+    for (var i = cols * 3; i < p.length; i += 3) {
+      final low = (i ~/ (cols * 3)) / rows;
+      for (var a = 0; a < 3; a++) {
+        final v = (p[i + a] - q[i + a]) * .975;
+        q[i + a] = p[i + a];
+        p[i + a] += v;
+        if (v.abs() > fastest) fastest = v.abs();
+      }
+      // Cloth remembers how it was folded, faintly, and that is what brings it
+      // back in order however roughly it was handled.
+      final c = i ~/ 3 % cols;
+      p[i] += windX * low + (_pin[c * 2] - p[i]) * .006;
+      p[i + 1] += _gravity;
+      p[i + 2] +=
+          windZ * low * (.6 + .4 * sin(p[i] * .05 + _wind * 3)) +
+          (_pin[c * 2 + 1] * _hold - p[i + 2]) * .02;
+    }
+    for (var c = 0; c < cols; c++) {
+      p[c * 3] = _pin[c * 2];
+      p[c * 3 + 1] = 0;
+      p[c * 3 + 2] = _pin[c * 2 + 1] * _hold;
+    }
+    for (var n = 0; n < 5; n++) {
+      for (var r = 0; r < rows; r++) {
+        final row = r * cols;
+        for (var c = 0; c < cols; c++) {
+          final i = row + c;
+          // Down first: the thread above carries the weight.
+          if (r > 0) _pull(i - cols, i, down, r == 1 ? 0 : .35);
+          if (c > 0 && r > 0) _pull(i - 1, i, _dx, .5);
+          if (c > 1 && r > 0) _soften(i - 2, i, _dx * 2);
+        }
+      }
+    }
+    _quiet = fastest < .035 && _wind.abs() < .02 && _hold == 1 && _out == 1
+        ? _quiet + 1
+        : 0;
+  }
+
+  /// Threads do not stretch. [up] is how much of the correction the first
+  /// point takes; the rest goes to the second.
+  void _pull(int a, int b, double rest, double up) {
+    final p = _now;
+    final i = a * 3, j = b * 3;
+    final dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2];
+    final d = sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 1e-6) return;
+    final f = (d - rest) / d;
+    p[i] += dx * f * up;
+    p[i + 1] += dy * f * up;
+    p[i + 2] += dz * f * up;
+    final down = 1 - up;
+    p[j] -= dx * f * down;
+    p[j + 1] -= dy * f * down;
+    p[j + 2] -= dz * f * down;
+  }
+
+  /// Cloth bends, but not sharply.
+  void _soften(int a, int b, double rest) {
+    final p = _now;
+    final i = a * 3, j = b * 3;
+    final dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2];
+    final d = sqrt(dx * dx + dy * dy + dz * dz);
+    final least = rest * .72;
+    if (d >= least || d < 1e-6) return;
+    final f = (d - least) / d * .25;
+    p[i] += dx * f;
+    p[i + 2] += dz * f;
+    p[j] -= dx * f;
+    p[j + 2] -= dz * f;
+  }
+
+  // ---- drawing -------------------------------------------------------------
+
+  /// Light falls from the upper left, in front.
+  static const _lx = -.60, _ly = -.20, _lz = .775;
+
+  double _light(int c, int r) {
+    final l = max(0, c - 1), o = min(cols - 1, c + 1);
+    final u = max(0, r - 1), d = min(rows - 1, r + 1);
+    final ax = x(o, r) - x(l, r),
+        ay = y(o, r) - y(l, r),
+        az = z(o, r) - z(l, r);
+    final bx = x(c, d) - x(c, u),
+        by = y(c, d) - y(c, u),
+        bz = z(c, d) - z(c, u);
+    final nx = ay * bz - az * by,
+        ny = az * bx - ax * bz,
+        nz = ax * by - ay * bx;
+    final n = sqrt(nx * nx + ny * ny + nz * nz);
+    if (n < 1e-6) return 1;
+    return (nx * _lx + ny * _ly + nz * _lz) / n;
+  }
+
+  /// The cloth as triangles. It is sewn from [strips] narrow strips, each with
+  /// its own place on the long band it was cut from. With [upright] they hang
+  /// lengthwise, otherwise they lie across. [scale] is image pixels per pixel.
+  ui.Vertices mesh({
+    required int strips,
+    required bool upright,
+    required double bandWidth,
+    required double bandLength,
+    double shade = 1,
+  }) {
+    final across = upright ? cols : rows;
+    final along = upright ? rows : cols;
+    final per = (across - 1) ~/ strips;
+    assert(per * strips == across - 1, 'points must fall on the seams');
+    final count = strips * (per + 1) * along;
+    final place = Float32List(count * 2);
+    final thread = Float32List(count * 2);
+    final colour = Int32List(count);
+    final order = Uint16List(strips * per * (along - 1) * 6);
+    final cut = (upright ? width : height) / strips;
+    final scale = bandWidth / cut;
+    final step = (upright ? _dy : width / (cols - 1)) * scale;
+    var v = 0, o = 0;
+    for (var s = 0; s < strips; s++) {
+      final shift = ((s * .37) % 1) * bandLength;
+      for (var i = 0; i <= per; i++) {
+        for (var j = 0; j < along; j++) {
+          final c = upright ? s * per + i : j;
+          final r = upright ? j : s * per + i;
+          // A little closer looks a little larger.
+          final near = 1 + z(c, r) / 900;
+          place[v * 2] = (x(c, r) - width / 2) * near + width / 2;
+          place[v * 2 + 1] = y(c, r) * near;
+          thread[v * 2] = shift + j * step;
+          // Half a pixel in, so that no strip borrows its neighbour's edge.
+          thread[v * 2 + 1] = .5 + i / per * (bandWidth - 1);
+          final lit = _light(c, r);
+          // Folds that turn away fall into blue shadow.
+          final b = (.26 + .84 * max(0, lit)).clamp(0.0, 1.0);
+          final t = 1 + (b - 1) * shade;
+          final red = (255 * t).round();
+          final blue = (255 * min(1, t * .88 + .12)).round();
+          colour[v] = 0xFF000000 | red << 16 | red << 8 | blue;
+          if (i < per && j < along - 1) {
+            final a = v, b = v + 1, c2 = v + along, d = v + along + 1;
+            order[o++] = a;
+            order[o++] = b;
+            order[o++] = c2;
+            order[o++] = b;
+            order[o++] = d;
+            order[o++] = c2;
+          }
+          v++;
+        }
+      }
+    }
+    return ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      place,
+      textureCoordinates: thread,
+      colors: colour,
+      indices: order,
+    );
+  }
+}
