@@ -1,0 +1,539 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:karlshare/core/android.dart';
+import 'package:karlshare/core/history.dart';
+import 'package:karlshare/core/ks.dart';
+import 'package:karlshare/core/settings.dart';
+import 'package:karlshare/design/theme.dart';
+import 'package:karlshare/design/weave.dart';
+import 'package:karlshare/screens/history.dart';
+import 'package:karlshare/screens/home.dart';
+import 'package:karlshare/screens/line.dart';
+import 'package:karlshare/screens/receive.dart';
+import 'package:karlshare/screens/settings.dart';
+import 'package:karlshare/screens/transfer.dart';
+import 'package:karlshare/screens/welcome.dart';
+import 'package:karlshare/screens/who.dart';
+import 'package:karlshare_engine/karlshare_engine.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Every screen in every state it can be in, with made-up people. The tests
+/// draw each of them on a phone and a computer, light and dark, which fails
+/// when anything overflows or throws, and leaves the pictures in
+/// `build/screens/` to be looked at.
+typedef Scene = (String name, FutureOr<Widget> Function(Ks ks));
+
+String _id(int n) => [
+  for (var i = 0; i < 32; i++)
+    ((n * 37 + i * 91) % 256).toRadixString(16).padLeft(2, '0'),
+].join();
+
+final _me = _id(3);
+
+PeerView person(
+  int n,
+  String name,
+  String os, {
+  bool outdated = false,
+  bool paired = true,
+  bool nearby = true,
+}) => PeerView(
+  id: _id(n),
+  name: name,
+  os: os,
+  nearby: nearby,
+  paired: paired,
+  outdated: outdated,
+  addresses: const ['192.168.1.24'],
+);
+
+final people = [
+  person(11, 'Ama', 'android'),
+  person(12, "Kofi's laptop", 'linux'),
+  person(15, 'Esi', 'ios', paired: false),
+  person(19, 'Samsung Galaxy A14 of Nana Yaa', 'android'),
+];
+
+const _files = [
+  ('Makola market/IMG_2041.jpg', 4200000),
+  ('Makola market/IMG_2042.jpg', 3900000),
+  ('Wedding highlights final.mp4', 1840000000),
+  ('Budget 2027.xlsx', 88000),
+  (
+    'Project report with a very long name that has to be cut somewhere.pdf',
+    5100000,
+  ),
+  ('Highlife mix.mp3', 11800000),
+  ('KarlShare.apk', 24000000),
+];
+
+Uint8List _picture(double done) {
+  final r = Random(5);
+  return Uint8List.fromList([
+    for (var i = 0; i < pictureCells; i++)
+      i < done * pictureCells
+          ? 255
+          : done > 0 && i < done * pictureCells + 8 && r.nextBool()
+          ? r.nextInt(255)
+          : 0,
+  ]);
+}
+
+/// A transfer, told to the app the way the engine tells it.
+Parcel transfer(
+  Ks ks,
+  TransferState state, {
+  bool outgoing = true,
+  double done = 0,
+  String? code,
+  Problem? problem,
+  int skipped = 0,
+  bool pausedByPeer = false,
+  int files = 7,
+  String id = 'one',
+  PeerView? peer,
+}) {
+  final who = peer ?? people.first;
+  final list = [for (final f in _files.take(files)) FileEntry(f.$1, f.$2, 0)];
+  final total = list.fold(0, (n, f) => n + f.size);
+  final bytes = (total * done).round();
+  var left = bytes;
+  final changes = <FileChange>[];
+  var finished = 0;
+  for (var i = 0; i < list.length; i++) {
+    final got = min(left, list[i].size);
+    left -= got;
+    final full = got == list[i].size && done > 0;
+    final lost = skipped > 0 && i == list.length - 1;
+    if (full && !lost) finished++;
+    changes.add(
+      FileChange(
+        i,
+        got,
+        lost
+            ? FileStatus.skipped
+            : full
+            ? FileStatus.done
+            : got > 0
+            ? FileStatus.moving
+            : FileStatus.queued,
+        problem: lost ? Problem.corrupted : null,
+        savedAs: full && !lost && !outgoing
+            ? '/tmp/none/${list[i].path}'
+            : null,
+      ),
+    );
+  }
+  ks
+    ..onEvent(TransferListed(id, list))
+    ..onEvent(
+      TransferChanged(
+        TransferView(
+          id: id,
+          outgoing: outgoing,
+          peerId: who.id,
+          peerName: who.name,
+          peerOs: who.os,
+          state: state,
+          fileCount: list.length,
+          totalBytes: total,
+          doneBytes: bytes,
+          doneFiles: finished,
+          startedAt: DateTime(2026),
+          skippedFiles: skipped,
+          speed: state == TransferState.active ? 71.4e6 : 0,
+          averageSpeed: 68.2e6,
+          secondsLeft: state == TransferState.active ? 16 : null,
+          code: code,
+          problem: problem,
+          pausedByPeer: pausedByPeer,
+          picture: _picture(done),
+        ),
+        changes,
+      ),
+    );
+  return ks.parcels.value.firstWhere((p) => p.id == id);
+}
+
+List<Past> past() => [
+  for (final (i, (who, out, count, mb, ago)) in [
+    (0, true, 7, 1889.0, 0),
+    (1, false, 1, 24.0, 0),
+    (3, false, 48, 312.0, 1),
+    (2, true, 3, 8.4, 1),
+    (0, false, 2, 5120.0, 6),
+  ].indexed)
+    Past(
+      id: 'past$i',
+      peerId: people[who].id,
+      peerName: people[who].name,
+      peerOs: people[who].os,
+      outgoing: out,
+      at: DateTime(
+        2026,
+        12,
+        27,
+        15,
+        20,
+      ).subtract(Duration(days: ago, minutes: i * 47)),
+      state: i == 3 ? TransferState.cancelled : TransferState.completed,
+      bytes: (mb * 1e6).round(),
+      fileCount: count,
+      seconds: mb / 60,
+      files: [
+        for (final f in _files.take(count))
+          PastFile(f.$1, f.$2, out ? null : '/tmp/none/${f.$1}'),
+      ],
+    ),
+];
+
+final link = 'karlshare://join?${'d' * 120}';
+
+final List<Scene> scenes = [
+  ('welcome', (ks) => const Welcome()),
+  (
+    'home_alone',
+    (ks) {
+      ks.onEvent(const PeersChanged([]));
+      return const Home();
+    },
+  ),
+  ('home_people', (ks) => const Home()),
+  (
+    'home_history',
+    (ks) {
+      past().reversed.forEach(ks.history.add);
+      return const Home();
+    },
+  ),
+  (
+    'home_busy',
+    (ks) {
+      past().reversed.forEach(ks.history.add);
+      transfer(ks, TransferState.active, done: .43);
+      transfer(
+        ks,
+        TransferState.asking,
+        outgoing: false,
+        id: 'two',
+        peer: people[1],
+      );
+      return const Home();
+    },
+  ),
+  (
+    'home_offline',
+    (ks) {
+      ks
+        ..onEvent(const PeersChanged([]))
+        ..wifi.value = (wifi: false, location: true, connected: false);
+      return const Home();
+    },
+  ),
+  (
+    'home_fault',
+    (ks) {
+      ks
+        ..onEvent(const PeersChanged([]))
+        ..fault.value = 'Address already in use';
+      return const Home();
+    },
+  ),
+  (
+    'who',
+    (ks) => Who([
+      for (final f in _files)
+        SourceItem(location: '/${f.$1}', name: f.$1, size: f.$2),
+    ]),
+  ),
+  (
+    'receive',
+    (ks) {
+      ks.onEvent(InviteChanged(link));
+      return const Receive();
+    },
+  ),
+  (
+    'receive_direct',
+    (ks) {
+      ks
+        ..hosted.value = const Hosted(
+          ssid: 'AndroidShare_4821',
+          password: 'k7wq2m9xp3',
+          ip: '192.168.49.1',
+        )
+        ..onEvent(InviteChanged(link));
+      return const Receive();
+    },
+  ),
+  (
+    't_connecting',
+    (ks) => TransferPage(transfer(ks, TransferState.connecting)),
+  ),
+  (
+    't_digits_out',
+    (ks) => TransferPage(
+      transfer(ks, TransferState.confirming, code: '482913', peer: people[2]),
+    ),
+  ),
+  (
+    't_digits_in',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.confirming,
+        code: '482913',
+        outgoing: false,
+        peer: people[2],
+      ),
+    ),
+  ),
+  ('t_waiting', (ks) => TransferPage(transfer(ks, TransferState.waiting))),
+  (
+    't_asking',
+    (ks) => TransferPage(transfer(ks, TransferState.asking, outgoing: false)),
+  ),
+  (
+    't_asking_digits',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.asking,
+        outgoing: false,
+        code: '482913',
+        peer: people[3],
+      ),
+    ),
+  ),
+  (
+    't_asking_full',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.asking,
+        outgoing: false,
+        problem: Problem.storageFull,
+      ),
+    ),
+  ),
+  (
+    't_sending',
+    (ks) => TransferPage(transfer(ks, TransferState.active, done: .43)),
+  ),
+  (
+    't_receiving',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.active,
+        done: .82,
+        outgoing: false,
+        peer: people[3],
+      ),
+    ),
+  ),
+  (
+    't_paused',
+    (ks) => TransferPage(
+      transfer(ks, TransferState.paused, done: .43, pausedByPeer: true),
+    ),
+  ),
+  (
+    't_reconnecting',
+    (ks) => TransferPage(transfer(ks, TransferState.reconnecting, done: .43)),
+  ),
+  (
+    't_failed',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.failed,
+        done: .43,
+        problem: Problem.connectionLost,
+      ),
+    ),
+  ),
+  (
+    't_unreachable',
+    (ks) => TransferPage(
+      transfer(ks, TransferState.failed, problem: Problem.unreachable),
+    ),
+  ),
+  (
+    't_sent',
+    (ks) => TransferPage(transfer(ks, TransferState.completed, done: 1)),
+  ),
+  (
+    't_received',
+    (ks) => TransferPage(
+      transfer(ks, TransferState.completed, done: 1, outgoing: false),
+    ),
+  ),
+  (
+    't_received_part',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.completed,
+        done: 1,
+        outgoing: false,
+        skipped: 1,
+      ),
+    ),
+  ),
+  ('t_declined', (ks) => TransferPage(transfer(ks, TransferState.declined))),
+  (
+    't_cancelled',
+    (ks) => TransferPage(transfer(ks, TransferState.cancelled, done: .3)),
+  ),
+  (
+    'history',
+    (ks) {
+      past().reversed.forEach(ks.history.add);
+      return const HistoryPage();
+    },
+  ),
+  ('history_empty', (ks) => const HistoryPage()),
+  ('past', (ks) => PastPage(past().first)),
+  ('settings', (ks) => const SettingsPage()),
+  ('sheet_peer', (ks) => _Opened((c) => showPeer(c, people.first))),
+  (
+    'sheet_outdated',
+    (ks) => _Opened(
+      (c) => showPeer(c, person(31, 'Old Tecno', 'android', outdated: true)),
+    ),
+  ),
+  ('dialog_address', (ks) => _Opened((c) => askForAddress(c))),
+];
+
+/// Opens a sheet or dialog over the home screen.
+class _Opened extends StatefulWidget {
+  const _Opened(this.open);
+  final void Function(BuildContext) open;
+
+  @override
+  State<_Opened> createState() => _OpenedState();
+}
+
+class _OpenedState extends State<_Opened> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.open(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => const Home();
+}
+
+Future<void> loadFonts() async {
+  final list =
+      jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final f in list.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(f['family'] as String);
+    for (final a in (f['fonts'] as List).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(a['asset'] as String));
+    }
+    await loader.load();
+  }
+  for (final p in [_me, for (final p in people) p.id, _id(31)]) {
+    await Weave.of(p);
+  }
+}
+
+Future<Ks> madeUp() async {
+  SharedPreferences.setMockInitialValues({
+    'profile_name': 'Karlson',
+    'welcomed': true,
+  });
+  final settings = await Settings.load();
+  return Ks(
+      settings: settings,
+      history: History.inMemory(),
+      saveFolder: '/home/karlson/Downloads/KarlShare',
+    )
+    ..onEvent(
+      EngineReady(
+        id: _me,
+        controlPort: 8988,
+        dataPort: 8989,
+        addresses: const ['192.168.1.20'],
+      ),
+    )
+    ..onEvent(PeersChanged(people));
+}
+
+/// Draws all [scenes] at [size] in both themes.
+void drawAll(
+  String device,
+  Size size, {
+  required String os,
+  double scale = 2,
+  EdgeInsets inset = EdgeInsets.zero,
+}) {
+  final only = Platform.environment['ONLY']?.split(',');
+  final out = Directory('build/screens')..createSync(recursive: true);
+  setUpAll(loadFonts);
+
+  for (final (name, make) in scenes) {
+    if (only != null && !only.contains(name)) continue;
+    for (final brightness in Brightness.values.reversed) {
+      testWidgets('$name on a $device, ${brightness.name}', (tester) async {
+        Ks.os = os;
+        tester.view
+          ..physicalSize = size * scale
+          ..devicePixelRatio = scale
+          ..padding = FakeViewPadding(
+            top: inset.top * scale,
+            bottom: inset.bottom * scale,
+          );
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final ks = (await tester.runAsync(madeUp))!;
+        final page = await make(ks);
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: KsScope(
+              ks: ks,
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: ksTheme(Dyes.light, Brightness.light),
+                darkTheme: ksTheme(Dyes.dark, Brightness.dark),
+                home: page,
+              ),
+            ),
+          ),
+        );
+        // Long enough for every cloth to come to rest.
+        for (var i = 0; i < 170; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.runAsync(() async {
+          final box =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await box.toImage(
+            pixelRatio: device == 'phone' ? 1.5 : 1,
+          );
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '${out.path}/${name}_${device}_${brightness.name}.png',
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+          image.dispose();
+        });
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+  }
+}
