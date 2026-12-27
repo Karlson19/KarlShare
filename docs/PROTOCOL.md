@@ -1,6 +1,7 @@
 # KarlShare Link Protocol, version 5
 
-One protocol, implemented once in Dart (`lib/engine/`), run by every platform.
+One protocol, implemented once in Dart (`packages/karlshare_engine/`), run by every
+platform.
 Versions 1 to 4 are not compatible and are refused with a clear message.
 
 | Port | Use |
@@ -64,8 +65,9 @@ are authenticated the limit is 64 KB; afterwards 64 MB.
 C → S  hello  {v, commit, name, os}            commit = H(nonceC ‖ idC)
 S → C  hello  {v, id, nonce, sig, name, os, dataPort}
                                                sig = Sign_S("KLP5-S", certS, commit, nonceS)
-C → S  auth   {id, nonce, sig, port, qr?}      sig = Sign_C("KLP5-C", certS, nonceC, nonceS, idS)
-S → C  ready
+C → S  auth   {id, nonce, sig, port, aes, known, qr?}
+                                               sig = Sign_C("KLP5-C", certS, nonceC, nonceS, idS)
+S → C  ready  {aes, known}
 ```
 
 `H` is BLAKE2b-256. After `ready` both sides are equal: either may offer files,
@@ -81,8 +83,11 @@ code = H("KLP5-SAS", idC, idS, nonceC, nonceS, certS) mod 1,000,000
 
 Someone in the middle gives the two screens different digits. The client commits
 to its nonce before seeing the server's, so an attacker gets one guess in a
-million, not unlimited tries. Files move only after **both** people confirm.
-Each device then remembers the other's key and never asks again.
+million, not unlimited tries. Files move only after **both** people confirm: the
+sender's device first sends `knock {id}`, which shows the digits on the other
+screen and says nothing about the files, and sends the offer once its own person
+has said the digits match. Each device then remembers the other's key and never
+asks again. `known` tells each side whether the other still remembers it.
 
 ### QR codes skip the digits
 
@@ -98,8 +103,8 @@ the link is dead and its transfers go to *reconnecting*.
 
 ```
 sender                                   receiver
-offer {id, files, total, key}      →
-                                   ←     accept {id, token, have, skip}   or decline {code}
+offer {id, epoch, files, key}      →
+                                   ←     accept {id, epoch, token, have, filed}   or decline {code}
 ══ data streams ══════════════════════▶
                                    ←     got {id, b: [[file, first, count], …]}
 seal {id, files}                   →     (all of these were read, unchanged)
@@ -109,16 +114,23 @@ seal {id, files}                   →     (all of these were read, unchanged)
 
 - `files` is a list of `[path, size, modified]`. Paths use `/` and may hold
   folders.
-- `have` says which blocks the receiver already holds, so **resuming is just
-  offering the same `id` again**.
+- `have` says which blocks the receiver already holds and `filed` which files are
+  finished, so **resuming is just offering the same `id` again**. `epoch` counts
+  the offers, so an answer to an old one is ignored.
 - `got` means written to disk and checked. The sender's progress bar counts only
   these.
 - `seal` protects against a file edited while it was being sent: the sender
   checks its size and time again before sealing it.
 - **Only `done` makes a transfer complete.**
 
-Also: `pause`, `resume`, `cancel {code}`, `drop {file, code}` (skip one file and
-carry on), `again {file, block}` (send this block again).
+Also:
+
+- `pause`, `resume`, `cancel {code}`
+- `drop {file, code}`: leave one file out and carry on with the rest
+- `again {file, block}`: send this block again
+- `halt {code}`: stop here but keep everything, for example when the disk is full
+- `continue {id}`: the receiver asks for the offer again after a lost link
+- `bye {code}`: sent instead of a transfer message when the digits did not match
 
 There is no message that asks for a file or a folder listing. A connected device
 can offer files, and that is all it can do.
@@ -144,7 +156,8 @@ u32 length ‖ AEAD( u32 file ‖ u32 length ‖ u64 offset ‖ u64 xxh64 ‖ da
   authenticated with each record, so records cannot be moved between streams.
 - **xxHash64** covers the block from the sender's disk to the receiver's, and is
   kept in the receiver's journal so a resumed file can be re-checked.
-- A record with file `0xFFFFFFFF` ends the stream.
+- Closing the connection ends the stream. Blocks that were not confirmed by then
+  are sent again on another one.
 
 ## 7. What the receiver does with a name
 

@@ -1,0 +1,407 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'crypto.dart';
+import 'link.dart';
+import 'model.dart';
+
+/// Adapters that never lead to a nearby device: containers, virtual machines,
+/// VPNs, mobile data.
+final _virtual = RegExp(
+  r'^(docker|br-|veth|virbr|vmnet|vboxnet|vmenet|tailscale|zt|wg|tun|tap|utun|'
+  r'ppp|ipsec|rmnet|ccmni|pdp_ip|rev_rmnet|dummy|clat|v4-|lo|awdl|llw|anpi|'
+  r'vEthernet|VirtualBox|VMware|Hyper-V)',
+  caseSensitive: false,
+);
+
+/// This device's IPv4 addresses that others could reach, best first.
+Future<List<String>> ownAddresses() async {
+  final List<NetworkInterface> all;
+  try {
+    all = await NetworkInterface.list(type: InternetAddressType.IPv4);
+  } on OSError {
+    return const [];
+  }
+  final ranked = <(int, String)>[];
+  for (final i in all) {
+    if (_virtual.hasMatch(i.name)) continue;
+    for (final a in i.addresses) {
+      if (a.isLoopback || a.address.startsWith('169.254.')) continue;
+      ranked.add((_isPrivate(a.address) ? 0 : 1, a.address));
+    }
+  }
+  ranked.sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final r in ranked) r.$2];
+}
+
+bool _isPrivate(String ip) {
+  final p = ip.split('.').map(int.parse).toList();
+  return p[0] == 10 ||
+      (p[0] == 192 && p[1] == 168) ||
+      (p[0] == 172 && p[1] >= 16 && p[1] < 32);
+}
+
+class _Seen {
+  _Seen(this.name, this.os, this.port, this.outdated);
+  String name;
+  String os;
+  int port;
+  bool outdated;
+  final Map<String, DateTime> addresses = {};
+}
+
+class NearbyDevice {
+  const NearbyDevice(
+    this.id,
+    this.name,
+    this.os,
+    this.addresses,
+    this.port, {
+    this.outdated = false,
+  });
+  final String id;
+  final String name;
+  final String os;
+  final List<String> addresses;
+  final int port;
+  final bool outdated;
+}
+
+/// Finds other devices, and lets them find this one (docs/PROTOCOL.md
+/// section 2). Everything heard here is a hint; the link proves identity.
+class Discovery {
+  Discovery({
+    required this.id,
+    required this._name,
+    required this.os,
+    required this.port,
+    required this.onChanged,
+    this.listenPort = beaconPort,
+  });
+
+  final String id;
+  final String os;
+  final int port;
+  final int listenPort;
+  final void Function() onChanged;
+
+  String _name;
+  bool _visible = true;
+  bool _looking = false;
+  List<String> addresses = const [];
+
+  static final _group = InternetAddress('239.255.83.75');
+  static final _everyone = InternetAddress('255.255.255.255');
+  static const _expiry = Duration(seconds: 10);
+
+  RawDatagramSocket? _listener;
+  final Map<String, RawDatagramSocket> _senders = {};
+  final Map<String, _Seen> _seen = {};
+  Timer? _beat;
+  int _beats = 0;
+  bool _sweeping = false;
+  bool _stopped = false;
+
+  List<NearbyDevice> get devices => [
+    for (final e in _seen.entries)
+      NearbyDevice(
+        e.key,
+        e.value.name,
+        e.value.os,
+        _recentFirst(e.value.addresses),
+        e.value.port,
+        outdated: e.value.outdated,
+      ),
+  ];
+
+  static List<String> _recentFirst(Map<String, DateTime> m) =>
+      (m.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+          .map((e) => e.key)
+          .toList();
+
+  Future<void> start() async {
+    try {
+      _listener = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        listenPort,
+        reuseAddress: true,
+      );
+      _listener!
+        ..broadcastEnabled = true
+        ..readEventsEnabled = true
+        ..listen((e) => _receive(_listener, e), onError: (Object _) {});
+    } on SocketException {
+      // Another program owns the port. We can still ask and be answered.
+    }
+    await refresh();
+    _beat = Timer.periodic(
+      const Duration(milliseconds: 2500),
+      (_) => _onBeat(),
+    );
+  }
+
+  /// Re-reads the network and announces straight away.
+  Future<void> refresh() async {
+    final now = await ownAddresses();
+    if (_stopped) return;
+    final before = addresses;
+    addresses = now;
+    for (final gone in _senders.keys.toSet().difference(now.toSet())) {
+      _senders.remove(gone)?.close();
+    }
+    for (final a in now) {
+      if (_senders.containsKey(a)) continue;
+      try {
+        final s = await RawDatagramSocket.bind(InternetAddress(a), 0);
+        if (_stopped) return s.close();
+        s
+          ..broadcastEnabled = true
+          ..multicastHops = 1
+          ..listen((e) => _receive(s, e), onError: (Object _) {});
+        _senders[a] = s;
+      } on SocketException {
+        // The address went away between listing and binding.
+      }
+    }
+    if (before.join() != now.join()) {
+      _joinGroup();
+      onChanged();
+    }
+    _announce(ask: true);
+  }
+
+  void _joinGroup() {
+    final l = _listener;
+    if (l == null) return;
+    unawaited(() async {
+      try {
+        for (final i in await NetworkInterface.list(
+          type: InternetAddressType.IPv4,
+        )) {
+          if (_virtual.hasMatch(i.name)) continue;
+          try {
+            l.joinMulticast(_group, i);
+          } on OSError {
+            // Already joined, or this adapter has no multicast.
+          } on SocketException {
+            // Same.
+          }
+        }
+      } on OSError {
+        // No adapters.
+      }
+    }());
+  }
+
+  set name(String v) {
+    if (_name == v) return;
+    _name = v;
+    _announce();
+  }
+
+  set visible(bool v) {
+    if (_visible == v) return;
+    if (!v) _say('bye');
+    _visible = v;
+    if (v) _announce();
+  }
+
+  set looking(bool v) {
+    if (_looking == v) return;
+    _looking = v;
+    if (v) {
+      _beats = 0;
+      unawaited(refresh());
+    }
+  }
+
+  void _onBeat() {
+    _beats++;
+    _expire();
+    if (_beats % 2 == 0) {
+      unawaited(refresh());
+    } else {
+      _announce(ask: _looking);
+    }
+    // Straight away, then every 15 s, and only while someone is looking.
+    if (_looking && _beats % 6 == 1) unawaited(_sweep());
+  }
+
+  void _expire() {
+    final now = DateTime.now();
+    final before = _seen.length;
+    _seen.removeWhere((_, s) {
+      s.addresses.removeWhere((_, t) => now.difference(t) > _expiry);
+      return s.addresses.isEmpty;
+    });
+    if (_seen.length != before) onChanged();
+  }
+
+  List<int> _beacon(String type) => utf8.encode(
+    jsonEncode({
+      'k': 'karlshare',
+      'v': protocolVersion,
+      't': type,
+      'id': id,
+      'name': _name,
+      'os': os,
+      'port': port,
+    }),
+  );
+
+  void _announce({bool ask = false}) {
+    if (ask) {
+      _say('who');
+    } else if (_visible) {
+      _say('here');
+    }
+  }
+
+  void _say(String type) {
+    // An invisible device may still ask, but does not say who it is.
+    final data = _visible ? _beacon(type) : _anonymousQuestion;
+    if (!_visible && type != 'who') return;
+    for (final MapEntry(key: address, value: s) in _senders.entries) {
+      for (final to in [_everyone, ..._subnetBroadcasts(address), _group]) {
+        _sendTo(s, data, to);
+      }
+    }
+  }
+
+  static final _anonymousQuestion = utf8.encode(
+    jsonEncode({'k': 'karlshare', 'v': protocolVersion, 't': 'who'}),
+  );
+
+  /// Dart does not reveal netmasks. Almost every home, hotspot and office Wi-Fi
+  /// is a /24; iPhone hotspots are a /28.
+  static List<InternetAddress> _subnetBroadcasts(String ip) {
+    final p = ip.split('.');
+    final net = '${p[0]}.${p[1]}.${p[2]}';
+    return [
+      if (net == '172.20.10') InternetAddress('172.20.10.15'),
+      InternetAddress('$net.255'),
+    ];
+  }
+
+  void _sendTo(RawDatagramSocket s, List<int> data, InternetAddress to) {
+    try {
+      s.send(data, to, listenPort);
+    } on SocketException {
+      // Blocked by this network or this system. The other methods remain.
+    }
+  }
+
+  /// Asks every address in the subnet, one at a time and gently.
+  Future<void> _sweep() async {
+    if (_sweeping) return;
+    _sweeping = true;
+    try {
+      final data = _visible ? _beacon('who') : _anonymousQuestion;
+      for (final MapEntry(key: own, value: s) in _senders.entries.toList()) {
+        final net = own.substring(0, own.lastIndexOf('.'));
+        for (var host = 1; host < 255; host++) {
+          if (!_looking || _stopped) return;
+          final to = '$net.$host';
+          if (to != own) _sendTo(s, data, InternetAddress(to));
+          if (host % 16 == 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 15));
+          }
+        }
+      }
+    } finally {
+      _sweeping = false;
+    }
+  }
+
+  void _receive(RawDatagramSocket? socket, RawSocketEvent event) {
+    if (event != RawSocketEvent.read) return;
+    final d = socket?.receive();
+    if (d == null || d.data.length > 1024) return;
+    final Object? j;
+    try {
+      j = jsonDecode(utf8.decode(d.data));
+    } on FormatException {
+      return;
+    }
+    if (j is! Map<String, dynamic>) return;
+    if (j['k'] != 'karlshare') return _maybeOld(j, d.address.address);
+    if (j['v'] is! int || j['id'] == id) return;
+
+    if (j['t'] == 'who' && _visible) {
+      // Answer directly: this gets through networks that block broadcast. The
+      // well-known port reaches the asker's listener too.
+      _sendTo(socket!, _beacon('here'), d.address);
+      if (d.port != listenPort) {
+        try {
+          socket.send(_beacon('here'), d.address, d.port);
+        } on SocketException {
+          // The asker has gone.
+        }
+      }
+    }
+    final theirId = j['id'];
+    if (fromHex(theirId, 32) == null) return;
+    if (j['t'] == 'bye') {
+      if (_seen.remove(theirId) != null) onChanged();
+      return;
+    }
+    final theirPort = j['port'];
+    if (theirPort is! int || theirPort < 1 || theirPort > 65535) return;
+    _note(
+      theirId as String,
+      cleanName(j['name']),
+      cleanName(j['os']),
+      theirPort,
+      d.address.address,
+      outdated: j['v'] != protocolVersion,
+    );
+  }
+
+  /// KarlShare 1.x beacons: worth showing, so people know to update.
+  void _maybeOld(Map<String, dynamic> j, String address) {
+    if (j['v'] != 1 || j['id'] is! String || j['platform'] is! String) return;
+    _note(
+      'old:${j['id']}',
+      cleanName(j['name']),
+      cleanName(j['platform']),
+      controlPort,
+      address,
+      outdated: true,
+    );
+  }
+
+  void _note(
+    String id,
+    String name,
+    String os,
+    int port,
+    String address, {
+    required bool outdated,
+  }) {
+    var s = _seen[id];
+    if (s == null && _seen.length >= 64) return;
+    final changed =
+        s == null || s.name != name || !s.addresses.containsKey(address);
+    s ??= _seen[id] = _Seen(name, os, port, outdated);
+    s
+      ..name = name
+      ..os = os
+      ..port = port
+      ..outdated = outdated
+      ..addresses[address] = DateTime.now();
+    if (changed) onChanged();
+  }
+
+  void stop() {
+    if (_stopped) return;
+    if (_visible) _say('bye');
+    _stopped = true;
+    _beat?.cancel();
+    _listener?.close();
+    for (final s in _senders.values) {
+      s.close();
+    }
+    _senders.clear();
+  }
+}
