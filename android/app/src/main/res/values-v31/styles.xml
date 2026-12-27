@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first picture of the opening (lib/screens/opening.dart), so that
+         Flutter can take over without anything moving. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/ground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_disc</item>
+        <item name="android:windowBackground">@color/ground</item>
+    </style>
+</resources>

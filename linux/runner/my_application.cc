@@ -52,6 +52,16 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "KarlShare");
   }
 
+  // Desktops that do not know our .desktop file still get the icon.
+  g_autofree gchar* self_path = g_file_read_link("/proc/self/exe", nullptr);
+  if (self_path != nullptr) {
+    g_autofree gchar* folder = g_path_get_dirname(self_path);
+    g_autofree gchar* icon = g_build_filename(
+        folder, "share", "icons", "hicolor", "256x256", "apps",
+        APPLICATION_ID ".png", nullptr);
+    gtk_window_set_icon_from_file(window, icon, nullptr);
+  }
+
   gtk_window_set_default_size(window, 1240, 820);
   GdkGeometry smallest = {};
   smallest.min_width = 360;
@@ -66,7 +76,7 @@ static void my_application_activate(GApplication* application) {
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
-  gdk_rgba_parse(&background_color, "#151D4E");
+  gdk_rgba_parse(&background_color, "#1B2583");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));

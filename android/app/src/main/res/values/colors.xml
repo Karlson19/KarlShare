@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same as Mark.ground in lib/design/mark.dart -->
+    <color name="ground">#1B2583</color>
+    <color name="disc">#FFFFFF</color>
+</resources>

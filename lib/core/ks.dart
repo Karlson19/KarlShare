@@ -115,6 +115,9 @@ class Ks with WidgetsBindingObserver {
   void Function(String link)? onLink;
 
   int androidVersion = 0;
+
+  /// Opened by another app to do something, and not by a tap on its icon.
+  bool calledFor = false;
   bool _inFront = true;
   int _requests = 0;
   final Map<int, Completer<ConnectResult>> _connecting = {};
@@ -139,7 +142,10 @@ class Ks with WidgetsBindingObserver {
     await ks._startEngine('${support.path}/engine');
     WidgetsBinding.instance.addObserver(ks);
     Android.instance.listen(ks._onAndroid);
-    if (phone?.waiting case final waiting?) ks._onReceived(waiting);
+    if (phone?.waiting case final waiting?) {
+      ks.calledFor = true;
+      unawaited(ks._onReceived(waiting));
+    }
     unawaited(ks.refreshWifi());
     unawaited(Android.instance.multicast(true));
     return ks;

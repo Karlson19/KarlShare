@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'core/ks.dart';
+import 'screens/opening.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(() async* {
@@ -13,5 +14,11 @@ Future<void> main() async {
       'Onest',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
-  runApp(KarlShareApp(await Ks.start()));
+  runApp(
+    Opening<Ks>(
+      start: Ks.start,
+      app: KarlShareApp.new,
+      hurry: (ks) => ks.calledFor,
+    ),
+  );
 }
