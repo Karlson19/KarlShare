@@ -51,6 +51,16 @@ arriving, that file can be damaged although both screens said it arrived.
 install of the app made, so the check says "free" and the rename then fails. The
 engine tries the next name instead of leaving the file out.
 
+**Whichever side can connect, connects.** Firewalls and some routers let two
+devices talk in one direction only. If dialling fails, the other device is asked to
+dial instead. *Turned down:* asking people to open ports, which is the advice most
+such apps give.
+
+**The side that dials picks the connection.** A device can have several addresses
+and all are tried. At first each side kept what it liked best, and with a slow phone
+they kept closing each other's choice for minutes. The dialler now says "go" on one,
+and only that one counts.
+
 ## The app
 
 **`ValueNotifier` and one scope object, no state library.** The engine already
