@@ -233,10 +233,13 @@ class KsRow extends StatelessWidget {
 
 /// A page that is all wall: cloth above, words and buttons below.
 class Wall extends StatelessWidget {
-  const Wall({super.key, required this.child, this.bar});
+  const Wall({super.key, required this.child, this.bar, this.toEdge = false});
 
   final Widget child;
   final PreferredSizeWidget? bar;
+
+  /// The child scrolls behind the system's bar at the bottom.
+  final bool toEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +247,7 @@ class Wall extends StatelessWidget {
     return Scaffold(
       backgroundColor: d.field,
       appBar: bar,
-      body: SafeArea(top: bar == null, child: child),
+      body: SafeArea(top: bar == null, bottom: !toEdge, child: child),
     );
   }
 }

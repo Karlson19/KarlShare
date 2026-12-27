@@ -12,6 +12,8 @@ import '../design/hanging.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
 import 'choose.dart';
+import 'scan.dart';
+import 'who.dart' show askForAddress;
 
 /// Shows a transfer, unless it is on screen already.
 void showParcel(BuildContext context, Parcel p, {bool replace = false}) {
@@ -131,6 +133,15 @@ class _TransferPageState extends State<TransferPage> {
     final items = await chooseFiles(context, to: v.peerName);
     if (!mounted || items == null || items.isEmpty) return;
     showParcel(context, _ks.sendFiles(ToPeer(v.peerId), items), replace: true);
+  }
+
+  /// The same files, to the device whose code is read or whose address is typed.
+  Future<void> _reachInstead() async {
+    final target = await (canScan
+        ? scanForTarget(context)
+        : askForAddress(context));
+    if (!mounted || target == null) return;
+    showParcel(context, _ks.sendFiles(target, _p.sources!), replace: true);
   }
 
   @override
@@ -299,7 +310,12 @@ class _TransferPageState extends State<TransferPage> {
               v.doneBytes > 0 ? 'Carry on' : 'Try again',
               onPressed: () => _ks.send(Resume(id)),
             ),
-          if (v.doneBytes > 0) tone('Stop', _cancel) else tone('Close', _close),
+          if (v.doneBytes > 0)
+            tone('Stop', _cancel)
+          else if (v.outgoing && _p.sources != null)
+            tone(canScan ? 'Scan its code' : 'Type its address', _reachInstead)
+          else
+            tone('Close', _close),
         ];
       case TransferState.completed:
         final first = _p.savedAs.values.firstOrNull;
@@ -309,7 +325,8 @@ class _TransferPageState extends State<TransferPage> {
           else if (!v.outgoing && first != null && _p.savedAs.length == 1)
             KsButton('Open', onPressed: () => _openFile(first)),
           tone(v.outgoing ? 'Send more' : 'Send back', _sendBack),
-          if (v.outgoing) KsButton('Done', onPressed: _close),
+          if (v.outgoing || (!canShowInFolder && _p.savedAs.length != 1))
+            KsButton('Done', onPressed: _close),
         ];
       case TransferState.declined || TransferState.cancelled:
         return [KsButton('Close', onPressed: _close)];
@@ -723,7 +740,7 @@ class _FileRow extends StatelessWidget {
           color: d.done,
           semanticLabel: 'Arrived',
         ),
-        FileStatus.moving when f.size > 0 => Text(
+        FileStatus.moving when f.size > 0 && !parcel.view.state.isFinal => Text(
           '${(parcel.done[index] / f.size * 100).floor()}%',
           style: Type.label.copyWith(color: d.ink2),
         ),

@@ -143,7 +143,7 @@ class Trouble {
         return Trouble(
           'Could not reach ${peer.isEmpty ? 'that device' : peer}',
           'Check that KarlShare is open on it and that both devices are on the '
-              'same Wi-Fi. Or scan its code.',
+              'same Wi-Fi.',
         );
       case Problem.outdated:
         return Trouble(

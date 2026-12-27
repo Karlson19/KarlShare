@@ -83,10 +83,7 @@ class _WelcomeState extends State<Welcome> with SingleTickerProviderStateMixin {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'This cloth is yours',
-          style: (wide ? Type.giant : Type.huge).copyWith(color: d.onField),
-        ),
+        const Headline('This cloth is yours'),
         const SizedBox(height: 10),
         Text(
           'KarlShare just wove it for this device. Others see it when you are '
@@ -122,10 +119,7 @@ class _WelcomeState extends State<Welcome> with SingleTickerProviderStateMixin {
       body: wide
           ? Row(
               children: [
-                Expanded(
-                  flex: 5,
-                  child: Center(child: SizedBox(height: 460, child: cloth)),
-                ),
+                Expanded(flex: 5, child: SizedBox.expand(child: cloth)),
                 Expanded(
                   flex: 4,
                   child: Center(

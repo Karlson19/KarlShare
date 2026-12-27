@@ -320,6 +320,19 @@ class _PeerSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                   child: Text(p.name, style: Type.big),
                 ),
+                if (p.outdated || !p.paired)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: Text(
+                      p.outdated
+                          ? 'It runs an old KarlShare, which this version '
+                                'cannot talk to. Update it there first.'
+                          : 'You have not met this device yet. The first time '
+                                'you send something, both screens show six '
+                                'digits to compare.',
+                      style: Type.support.copyWith(color: d.ink2),
+                    ),
+                  ),
                 if (p.paired) ...[
                   SwitchListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -340,19 +353,7 @@ class _PeerSheet extends StatelessWidget {
                       Navigator.pop(context);
                     },
                   ),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: Text(
-                      p.outdated
-                          ? 'It runs KarlShare 1, which this version cannot '
-                                'talk to. Update it there first.'
-                          : 'You have not met this device yet. The first time '
-                                'you send something, both screens show six '
-                                'digits to compare.',
-                      style: Type.support.copyWith(color: d.ink2),
-                    ),
-                  ),
+                ],
               ],
             ),
           );

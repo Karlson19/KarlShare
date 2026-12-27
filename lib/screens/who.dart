@@ -58,11 +58,9 @@ class Who extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        Headline(
                           'Who is it for?',
-                          style: (wide ? Type.giant : Type.huge).copyWith(
-                            color: d.onField,
-                          ),
+                          width: box.maxWidth - edge * 2,
                         ),
                         const SizedBox(height: 8),
                         Text(

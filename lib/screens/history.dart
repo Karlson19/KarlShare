@@ -250,13 +250,16 @@ class PastPage extends StatelessWidget {
                     p.files.length + (p.fileCount > p.files.length ? 1 : 0),
                 itemBuilder: (context, i) => i == p.files.length
                     ? Padding(
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: edge,
+                          vertical: 20,
+                        ),
                         child: Text(
                           'and ${count(p.fileCount - p.files.length, 'more file')}',
                           style: Type.support.copyWith(color: d.ink2),
                         ),
                       )
-                    : _PastFileRow(p.files[i]),
+                    : _PastFileRow(p.files[i], edge),
               ),
             ),
           ),
@@ -271,8 +274,9 @@ class PastPage extends StatelessWidget {
 }
 
 class _PastFileRow extends StatelessWidget {
-  const _PastFileRow(this.file);
+  const _PastFileRow(this.file, this.edge);
   final PastFile file;
+  final double edge;
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +285,7 @@ class _PastFileRow extends StatelessWidget {
     final gone = path != null && !here;
     final name = file.name.split('/').last;
     return KsRow(
+      pad: edge,
       leading: FilePicture(name: name, path: here ? path : null),
       title: name,
       titleColor: gone ? context.dyes.ink2 : null,

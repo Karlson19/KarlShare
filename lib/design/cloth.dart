@@ -385,6 +385,8 @@ class _ClothPainter extends CustomPainter {
     final going = t < 1;
     final along = Ease.inOut.transform(going ? t : t - 1);
     const long = 40.0;
+    // Seen against bare threads, which are pale by day and dark by night.
+    final boat = dark ? WeaveDesign.cotton : Dyes.light.primary;
     final x = -long + (going ? along : 1 - along) * (size.width + long * 2);
     canvas.save();
     canvas.clipRect(Offset.zero & size);
@@ -392,7 +394,7 @@ class _ClothPainter extends CustomPainter {
       Offset(going ? 0 : size.width, y),
       Offset(x, y),
       Paint()
-        ..color = WeaveDesign.cotton
+        ..color = boat
         ..strokeWidth = 1.5,
     );
     final tall = min(h * .34, 13.0);
@@ -402,7 +404,7 @@ class _ClothPainter extends CustomPainter {
         ..quadraticBezierTo(x, y - tall, x + long / 2, y)
         ..quadraticBezierTo(x, y + tall, x - long / 2, y)
         ..close(),
-      Paint()..color = WeaveDesign.cotton,
+      Paint()..color = boat,
     );
     canvas.restore();
   }

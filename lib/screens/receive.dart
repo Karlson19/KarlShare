@@ -55,6 +55,7 @@ class _ReceiveState extends State<Receive> {
     final d = context.dyes, wide = context.isWide;
     return Wall(
       bar: wallBar(context),
+      toEdge: true,
       child: ListenableBuilder(
         listenable: Listenable.merge([
           _ks.invite,
@@ -121,7 +122,9 @@ class _ReceiveState extends State<Receive> {
             );
           }
           return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

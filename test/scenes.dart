@@ -364,7 +364,8 @@ final List<Scene> scenes = [
   (
     't_unreachable',
     (ks) => TransferPage(
-      transfer(ks, TransferState.failed, problem: Problem.unreachable),
+      transfer(ks, TransferState.failed, problem: Problem.unreachable)
+        ..sources = const [],
     ),
   ),
   (
