@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:karlshare_engine/src/crypto.dart';
 import 'package:karlshare_engine/src/discovery.dart';
 import 'package:karlshare_engine/src/journal.dart';
+import 'package:karlshare_engine/src/invite.dart';
 import 'package:karlshare_engine/src/model.dart';
 import 'package:test/test.dart';
 
@@ -393,6 +394,40 @@ void main() {
       await expectSame(file, File('${b.inbox.path}/etc/PWNED.txt'));
       expect(File('${temp.path}/PWNED.txt').existsSync(), isFalse);
     });
+  });
+
+  group('one device with several addresses', () {
+    // A laptop on both cable and Wi-Fi, or an old address that still works.
+    // Every address is dialled, and on a slow phone several answer.
+    for (final (what, lag) in [('slow', 40), ('slower', 90)]) {
+      test('a $what one is met once, not over and over', () async {
+        final a = await Device.start('ama'), b = await Device.start('kofi');
+        final wire = await Wire.start(b.ready.controlPort)
+          ..lag = Duration(milliseconds: lag);
+        b.does(const CreateInvite());
+        await b.until(() => b.invite != null);
+        final i = Invite.parse(b.invite!)!;
+        final link = Invite(
+          id: i.id,
+          secret: i.secret,
+          addresses: const ['127.0.0.1', '127.0.0.2', '127.0.0.3'],
+          port: wire.port,
+          name: i.name,
+        ).encode();
+        final file = randomFile('x', 3000000);
+        final id = send(a, ToInvite(link), [file.path]);
+        await a.reaches(id, TransferState.completed);
+        await expectSame(file, File('${b.inbox.path}/x'));
+        for (final d in [a, b]) {
+          expect(d.history[id], isNot(contains(TransferState.reconnecting)));
+          expect(d.history[id], isNot(contains(TransferState.cancelled)));
+        }
+        // Once the others have given up, both still use the same connection.
+        await Future<void>.delayed(const Duration(seconds: 2));
+        expect(a.engine.linkTo(b.engine.id)?.closed, isFalse);
+        expect(b.engine.linkTo(a.engine.id)?.closed, isFalse);
+      });
+    }
   });
 
   group('trouble on the way', () {

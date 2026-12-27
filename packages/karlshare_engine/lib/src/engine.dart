@@ -577,20 +577,23 @@ class Engine {
   }
 
   /// Makes [link] the one we use for its device, and returns the one we use:
-  /// both sides may have dialled at the same moment.
+  /// there may be several, and both sides must settle on the same one.
   Link _adopt(Link link) {
     final old = _links[link.peerId];
-    if (old != null && !old.closed) {
-      final sameWay = old.dialled == link.dialled;
-      final stale =
-          DateTime.now().difference(old.since) > const Duration(seconds: 10);
-      // When two crossed, both sides keep the one dialled by the lower id.
-      final lowerDialled = link.dialled == (id.compareTo(link.peerId) < 0);
-      if (!sameWay && !stale && !lowerDialled) {
+    if (old != null &&
+        !old.closed &&
+        DateTime.now().difference(old.since) < const Duration(seconds: 10)) {
+      final keep = old.dialled == link.dialled
+          // Whoever dialled chooses: we keep our first, and take their last.
+          ? link.dialled
+          // When two crossed, the one dialled by the lower id stays.
+          : link.dialled != (id.compareTo(link.peerId) < 0);
+      if (keep) {
         link.close();
         return old;
       }
     }
+    if (link.dialled) link.choose();
     _links[link.peerId] = link;
     old?.close();
     link.lastUse = DateTime.now();

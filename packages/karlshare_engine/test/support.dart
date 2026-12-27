@@ -243,7 +243,7 @@ class Wire {
   }
 
   static Future<Wire> start([int? target]) async =>
-      Wire._(await ServerSocket.bind('127.0.0.1', 0))..target = target;
+      Wire._(await ServerSocket.bind('0.0.0.0', 0))..target = target;
 
   final ServerSocket _server;
   int? target;
@@ -260,6 +260,9 @@ class Wire {
 
   /// Bytes per second in total, or 0 for no limit.
   int limit = 0;
+
+  /// How long everything takes to get across.
+  Duration lag = Duration.zero;
 
   int bytes = 0;
   final Set<Socket> _sockets = {};
@@ -283,6 +286,7 @@ class Wire {
         .asyncMap((Uint8List data) async {
           bytes += data.length;
           if (frozen) return;
+          if (lag > Duration.zero) await Future<void>.delayed(lag);
           if (limit > 0) {
             await Future<void>.delayed(
               Duration(microseconds: data.length * 1000000 ~/ limit),

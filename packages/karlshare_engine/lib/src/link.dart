@@ -234,6 +234,9 @@ class Link {
     if (now.difference(_lastSent) > silence) send({'t': 'ping'});
   }
 
+  /// Tells the device we dialled that this is the connection we use.
+  void choose() => send({'t': 'go'});
+
   /// Something else proved the other side is alive, such as arriving data.
   void heard() => _frames.lastHeard = DateTime.now();
 
@@ -488,6 +491,8 @@ class Link {
     frames
       ..send({'t': 'ready', 'known': known, 'aes': self.aes})
       ..trust();
+    // It may have reached us at several addresses, and uses only one of them.
+    await frames.next('go');
     return Link._(
       frames,
       peerId: id,

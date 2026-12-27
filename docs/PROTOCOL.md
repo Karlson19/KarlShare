@@ -82,10 +82,17 @@ S → C  hello  {v, id, nonce, sig, name, os, dataPort}
 C → S  auth   {id, nonce, sig, port, aes, known, qr?}
                                                sig = Sign_C("KLP5-C", certS, nonceC, nonceS, idS)
 S → C  ready  {aes, known}
+C → S  go     {}
 ```
 
-`H` is BLAKE2b-256. After `ready` both sides are equal: either may offer files,
+`H` is BLAKE2b-256. After `go` both sides are equal: either may offer files,
 whichever of them dialled.
+
+A device often has several addresses, and all of them are dialled. The dialling
+side keeps the first connection that gets as far as `ready`, says `go` on it, and
+closes the rest. The other side uses a connection only once it hears `go`. Without
+that the two can settle on different ones and close each other's for ever. If both
+sides dialled at the same moment, the connection dialled by the lower id stays.
 
 ### First meeting: the six digits
 
