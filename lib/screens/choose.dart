@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'package:file_selector/file_selector.dart' as system;
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +15,14 @@ import '../design/theme.dart';
 
 /// Lets someone pick what to send: the system's own window on a computer, our
 /// pages on a phone. Null or empty when they changed their mind.
-Future<List<SourceItem>?> chooseFiles(BuildContext context, {String? to}) {
+Future<List<SourceItem>?> chooseFiles(
+  BuildContext context, {
+  String? to,
+}) async {
   if (!Ks.isPhone) {
-    return system.openFiles().then(
-      (files) => itemsFromPaths([for (final f in files) f.path]),
-    );
+    final files = await system.openFiles();
+    if (!context.mounted) return null;
+    return itemsFound(context, [for (final f in files) f.path]);
   }
   return Navigator.of(context).push<List<SourceItem>>(
     MaterialPageRoute(builder: (_) => ChoosePage(to: to)),
@@ -30,11 +34,23 @@ Future<List<SourceItem>> chooseFolder() async {
   return path == null ? const [] : itemsFromPaths([path]);
 }
 
-/// Files and folders keep their own name on the other device.
+/// Files and folders keep their own name on the other device. What is not there
+/// is left out: some file windows accept a name that was typed wrong.
 List<SourceItem> itemsFromPaths(List<String> paths) => [
   for (final p in paths)
-    if (p.isNotEmpty) SourceItem(location: p, name: _baseName(p)),
+    if (p.isNotEmpty &&
+        FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound)
+      SourceItem(location: p, name: _baseName(p)),
 ];
+
+/// The same, and says so when nothing is left.
+List<SourceItem> itemsFound(BuildContext context, List<String> paths) {
+  final items = itemsFromPaths(paths);
+  if (items.isEmpty && paths.isNotEmpty) {
+    say(context, 'That file could not be found.');
+  }
+  return items;
+}
 
 String _baseName(String path) {
   final parts = path.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty);

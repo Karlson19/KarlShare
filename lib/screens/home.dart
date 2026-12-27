@@ -57,7 +57,7 @@ class _HomeState extends State<Home> {
   }
 
   void _dropped(List<String> paths, [PeerView? to]) {
-    final items = itemsFromPaths(paths);
+    final items = itemsFound(context, paths);
     if (items.isEmpty) return;
     to == null
         ? open(context, Who(items))

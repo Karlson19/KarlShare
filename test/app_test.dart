@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:karlshare/screens/choose.dart';
 import 'package:karlshare/core/history.dart';
 import 'package:karlshare/core/ks.dart';
 import 'package:karlshare/core/settings.dart';
@@ -219,5 +220,18 @@ void main() {
       'pubspec.yaml',
     ).readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
     expect(line.split(':').last.trim().split('+').first, appVersion);
+  });
+
+  test('a picked file that is not there is left out', () {
+    final folder = Directory.systemTemp.createTempSync('ks');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final real = File('${folder.path}/film.mkv')..writeAsStringSync('x');
+    final items = itemsFromPaths([
+      real.path,
+      '${folder.path}/film.film.mkv',
+      folder.path,
+      '',
+    ]);
+    expect(items.map((i) => i.location), [real.path, folder.path]);
   });
 }
