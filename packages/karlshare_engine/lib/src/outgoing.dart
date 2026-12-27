@@ -279,6 +279,7 @@ class Outgoing extends Transfer {
 
   void _onAccept(Link link, Message m) {
     if (m['epoch'] != _epoch || _offeredOn != link || state.isFinal) return;
+    link.settled = true;
     final token = fromB64(m['token'], 16);
     if (token == null) return;
     // The receiver knows better than we do what it has.

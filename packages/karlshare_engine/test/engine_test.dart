@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:karlshare_engine/src/crypto.dart';
+import 'package:karlshare_engine/src/discovery.dart';
 import 'package:karlshare_engine/src/journal.dart';
 import 'package:karlshare_engine/src/model.dart';
 import 'package:test/test.dart';
@@ -52,6 +53,28 @@ void main() {
       final back = send(b, a.address, [file.path]);
       expect((await a.reaches(back, TransferState.asking)).code, isNull);
       expect(b.history[back], isNot(contains(TransferState.confirming)));
+    });
+
+    test('digits are compared once, not again on the same link', () async {
+      final a = await Device.start('ama'), b = await Device.start('kofi');
+      final first = send(a, b.address, [randomFile('x', 10).path]);
+      await a.reaches(first, TransferState.confirming);
+      a.does(ConfirmCode(first, matches: true));
+      // The receiver may still be comparing, so both go on showing them.
+      final asked = await b.reaches(first, TransferState.asking);
+      expect(asked.code, isNotNull);
+      expect(a.transfers[first]!.code, asked.code);
+      b.does(Accept(first));
+      await a.reaches(first, TransferState.completed);
+
+      for (final (from, to) in [(a, b), (b, a)]) {
+        final id = send(from, ToPeer(to.engine.id), [randomFile('y', 9).path]);
+        expect((await to.reaches(id, TransferState.asking)).code, isNull);
+        expect(from.transfers[id]!.state, TransferState.waiting);
+        expect(from.transfers[id]!.code, isNull);
+        to.does(Accept(id));
+        await from.reaches(id, TransferState.completed);
+      }
     });
 
     test('digits that do not match stop everything', () async {
@@ -127,6 +150,90 @@ void main() {
       final s = File('${a.support.path}/identity.json').statSync();
       expect(s.mode & 0x1ff, 0x180); // rw-------
     }, testOn: 'linux || mac-os');
+  });
+
+  group('one that cannot be dialled', () {
+    late int beacons, shut;
+
+    setUp(() async {
+      if ((await ownAddresses()).isEmpty) {
+        return markTestSkipped('This computer is on no network.');
+      }
+      final s = await RawDatagramSocket.bind('0.0.0.0', 0);
+      beacons = s.port;
+      s.close();
+      // Nobody listens there, which is what a firewall comes down to.
+      final t = await ServerSocket.bind('127.0.0.1', 0);
+      shut = t.port;
+      await t.close();
+    });
+
+    Future<(Device, Device)> meet() async {
+      final a = await Device.start('ama', beacons: beacons);
+      final b = await Device.start('kofi', beacons: beacons, door: shut);
+      await a.until(
+        () => a.peers.any((p) => p.id == b.engine.id && p.nearby),
+        what: 'seeing kofi',
+      );
+      return (a, b);
+    }
+
+    test('is asked to dial, and proves who it is', () async {
+      if ((await ownAddresses()).isEmpty) return;
+      final (a, b) = await meet();
+      final f = randomFile('song.mp3', 3000000);
+      final id = send(a, ToPeer(b.engine.id), [f.path]);
+      final asked = await a.reaches(id, TransferState.confirming);
+      a.does(ConfirmCode(id, matches: true));
+      final offered = await b.reaches(id, TransferState.asking);
+      expect(asked.code, isNotNull);
+      expect(offered.code, asked.code);
+      b.does(Accept(id));
+      await a.reaches(id, TransferState.completed);
+      await expectSame(f, File('${b.inbox.path}/song.mp3'));
+    });
+
+    test('answers a stranger only while it can be seen', () async {
+      if ((await ownAddresses()).isEmpty) return;
+      final b = await Device.start('kofi', beacons: beacons);
+      final stranger = await ServerSocket.bind('0.0.0.0', 0);
+      var dialled = 0;
+      stranger.listen((s) {
+        dialled++;
+        s.destroy();
+      });
+      final mouth = await RawDatagramSocket.bind('0.0.0.0', 0);
+      Future<void> call({required String to}) async {
+        mouth.send(
+          utf8.encode(
+            jsonEncode({
+              'k': 'karlshare',
+              'v': 5,
+              't': 'call',
+              'id': toHex(randomBytes(32)),
+              'name': 'mallory',
+              'os': 'linux',
+              'port': stranger.port,
+              'to': to,
+            }),
+          ),
+          InternetAddress.loopbackIPv4,
+          beacons,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+      }
+
+      await call(to: toHex(randomBytes(32)));
+      expect(dialled, 0, reason: 'it was not meant');
+      await call(to: b.engine.id);
+      expect(dialled, 1);
+      b.does(const SetVisible(false));
+      await call(to: b.engine.id);
+      expect(dialled, 1, reason: 'it hides');
+      expect(b.transfers, isEmpty);
+      mouth.close();
+      await stranger.close();
+    });
   });
 
   group('who is really there', () {

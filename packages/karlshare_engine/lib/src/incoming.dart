@@ -138,6 +138,7 @@ class Incoming extends Transfer {
     final epoch = _epoch;
     // The person has compared the digits on both screens, or there were none.
     engine.pair(link, always: always ? true : null);
+    link.settled = true;
     final folder = engine.saveFolder;
     final free = await _room(folder, totalBytes);
     if (state != TransferState.asking || epoch != _epoch) return;

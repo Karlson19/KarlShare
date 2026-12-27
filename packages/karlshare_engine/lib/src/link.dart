@@ -201,6 +201,11 @@ class Link {
   /// The person here has compared the digits, or did not need to.
   bool confirmed = false;
 
+  /// Both people have said yes to a transfer on this link, so nobody needs the
+  /// digits any more. One side may be [confirmed] long before that, as after an
+  /// old QR code, and must then still show them for the other to compare.
+  bool settled = false;
+
   final DateTime since = DateTime.now();
   DateTime lastUse = DateTime.now();
   late final Timer _watch;
@@ -354,10 +359,11 @@ class Link {
       throw const LinkFailure(Problem.wrongDevice, 'signature');
     }
     final id = toHex(theirId);
+    // Behind some routers another device's address leads back to ourselves.
+    if (id == me.id) throw const LinkFailure(Problem.unreachable, 'self');
     if (expect != null && expect != id) {
       throw const LinkFailure(Problem.wrongDevice, 'different id');
     }
-    if (id == me.id) throw const LinkFailure(Problem.wrongDevice, 'self');
 
     final known = secret != null || knows(id);
     frames.send({

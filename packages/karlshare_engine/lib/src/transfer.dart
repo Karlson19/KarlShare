@@ -243,7 +243,6 @@ abstract class Transfer {
     final elapsed = _moving.elapsedMicroseconds / 1e6;
     final moved =
         _movedBytes + (state == TransferState.active ? done - _startBytes : 0);
-    final link = this.link;
     return TransferView(
       id: id,
       outgoing: outgoing,
@@ -265,7 +264,7 @@ abstract class Transfer {
       code: switch (state) {
         TransferState.confirming ||
         TransferState.waiting ||
-        TransferState.asking => link?.code,
+        TransferState.asking => (link?.settled ?? true) ? null : link!.code,
         _ => null,
       },
       pausedByPeer: pausedThere,

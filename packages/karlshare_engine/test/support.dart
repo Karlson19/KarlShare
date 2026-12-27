@@ -59,7 +59,15 @@ class Device {
   Directory get inbox => Directory('${temp.path}/$name-in');
   Directory get support => Directory('${temp.path}/$name-state');
 
-  static Future<Device> start(String name, {Wire? data, String? folder}) async {
+  /// With a [beacons] port it looks for others on this computer. [door] is the
+  /// control port it tells them, true or not.
+  static Future<Device> start(
+    String name, {
+    Wire? data,
+    String? folder,
+    int? beacons,
+    int? door,
+  }) async {
     final d = Device._(name);
     d.inbox.createSync(recursive: true);
     d.engine = await Engine.start(
@@ -68,7 +76,9 @@ class Device {
         saveFolder: folder ?? d.inbox.path,
         name: name,
         os: Platform.operatingSystem,
-        discover: false,
+        discover: beacons != null,
+        beaconPort: beacons ?? 0,
+        advertisedControlPort: door,
         workers: 2,
         controlPort: 0,
         dataPort: 0,
