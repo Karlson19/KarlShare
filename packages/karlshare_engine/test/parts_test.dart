@@ -171,6 +171,47 @@ void main() {
     }
   });
 
+  group('a name the system refuses', () {
+    Never refuse(String name, int code) =>
+        throw FileSystemException('no', name, OSError('', code));
+    // EEXIST and EPERM, or what Windows calls them.
+    final codes = Platform.isWindows ? const [80, 5] : const [17, 1];
+
+    test('though it looked free is followed by the next', () {
+      final tried = <String>[];
+      final got = putFree('Trip/a.jpg', (n) => n == 'Trip/a (1).jpg', (n) {
+        tried.add(n);
+        if (tried.length <= 2) refuse(n, codes[tried.length - 1]);
+      });
+      expect(tried, ['Trip/a.jpg', 'Trip/a (2).jpg', 'Trip/a (3).jpg']);
+      expect(got, 'Trip/a (3).jpg');
+    });
+
+    test('every time is reported in the end', () {
+      var tries = 0;
+      expect(
+        () => putFree('a.jpg', (_) => false, (n) {
+          tries++;
+          refuse(n, codes[1]);
+        }),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(tries, lessThan(30));
+    });
+
+    test('because the disk is full is not tried again', () {
+      var tries = 0;
+      expect(
+        () => putFree('a.jpg', (_) => false, (n) {
+          tries++;
+          refuse(n, Platform.isWindows ? 112 : 28);
+        }),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(tries, 1);
+    });
+  });
+
   group('the picture of what has arrived', () {
     test('one small file covers everything at once', () {
       final b = Blocks([const FileEntry('note', 10, 0)]);

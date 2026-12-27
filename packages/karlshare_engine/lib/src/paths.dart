@@ -60,6 +60,35 @@ String freeName(String name, bool Function(String) taken) {
   }
 }
 
+/// Does [put] with the first free name, and with the next one when the system
+/// says that name cannot be used after all.
+///
+/// Android hides files that another app made, and those an earlier install of
+/// this one made. Such a name looks free, and only trying it shows otherwise.
+String putFree(
+  String name,
+  bool Function(String) taken,
+  void Function(String) put,
+) {
+  final refused = <String>{};
+  while (true) {
+    final candidate = freeName(name, (n) => refused.contains(n) || taken(n));
+    try {
+      put(candidate);
+      return candidate;
+    } on FileSystemException catch (e) {
+      // Not permitted, no access, already there. A folder we may not write to
+      // says the same for every name, so this ends.
+      final code = e.osError?.errorCode;
+      final mayBeTheName = Platform.isWindows
+          ? const {5, 80, 183}.contains(code)
+          : const {1, 13, 17}.contains(code);
+      if (!mayBeTheName || refused.length >= 20) rethrow;
+      refused.add(candidate);
+    }
+  }
+}
+
 /// Decides where each received file will go, once, before anything is written.
 /// A folder that already exists gets a new name as a whole, so its contents
 /// stay together.

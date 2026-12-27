@@ -340,7 +340,7 @@ class Incoming extends Transfer {
   }
 
   String _place(IncomingRecord record, int f, FileEntry entry) {
-    final name = freeName(
+    final name = putFree(
       record.names[f],
       (n) =>
           FileSystemEntity.typeSync(
@@ -348,14 +348,17 @@ class Incoming extends Transfer {
             followLinks: false,
           ) !=
           FileSystemEntityType.notFound,
+      (n) {
+        final file = File('${record.folder}/$n');
+        if (n.contains('/')) file.parent.createSync(recursive: true);
+        if (entry.size == 0) {
+          file.createSync(exclusive: true);
+        } else {
+          File('${record.partFolder}/$f').renameSync(file.path);
+        }
+      },
     );
     final path = '${record.folder}/$name';
-    if (name.contains('/')) File(path).parent.createSync(recursive: true);
-    if (entry.size == 0) {
-      File(path).createSync(exclusive: true);
-    } else {
-      File('${record.partFolder}/$f').renameSync(path);
-    }
     if (entry.modified > 0) {
       try {
         File(path).setLastModifiedSync(
