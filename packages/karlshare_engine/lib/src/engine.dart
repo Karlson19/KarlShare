@@ -471,8 +471,10 @@ class Engine {
         Future.any([won.future, ?early, Future<void>.delayed(d)]);
     try {
       await orAfter(const Duration(milliseconds: 1200), failed.future);
-      for (var i = 0; i < 6 && !won.isCompleted && !_stopped; i++) {
-        if (!_isNear(peerId)) break;
+      // A cheap phone that has just started needs several seconds to answer.
+      for (var i = 0; i < 12 && !won.isCompleted && !_stopped; i++) {
+        // Once near it stays worth asking: its beacons may be late as well.
+        if (i == 0 && !_isNear(peerId)) break;
         _discovery!.call(peerId);
         await orAfter(const Duration(seconds: 1));
       }

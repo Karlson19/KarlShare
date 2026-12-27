@@ -44,7 +44,7 @@ A beacon is a hint and is never trusted. Identity is proven in section 4.
 A firewall or an odd router can let one device dial the other but not the other
 way round. Windows blocks incoming connections until told otherwise. So when a
 dial fails, or has not succeeded after 1.2 s, the device sends a beacon with
-`"t":"call"` and `"to":"<id>"`, once a second for six seconds, and the other side
+`"t":"call"` and `"to":"<id>"`, once a second for twelve seconds, and the other side
 dials instead. It goes back along the way the other device was last heard, which
 is what lets it through a firewall that only admits answers.
 
