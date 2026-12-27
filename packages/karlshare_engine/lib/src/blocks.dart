@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'model.dart';
@@ -20,12 +21,24 @@ class Blocks {
     }
     _starts[files.length] = n;
     _held = Uint8List((n + 7) >> 3);
+    _offsets = Int64List(files.length);
+    var bytes = 0;
+    for (var i = 0; i < files.length; i++) {
+      _offsets[i] = bytes;
+      bytes += files[i].size;
+    }
+    _cellSize = bytes / pictureCells;
   }
 
   final Uint32List _starts;
   final Uint32List _left;
   final Int64List _sizes;
   late final Uint8List _held;
+
+  // Where each file starts, in bytes, and how much of each cell is held.
+  late final Int64List _offsets;
+  late final double _cellSize;
+  final Float64List _cells = Float64List(pictureCells);
 
   int get length => _starts.last;
   int get fileCount => _left.length;
@@ -74,6 +87,7 @@ class Blocks {
     _held[n >> 3] |= 1 << (n & 7);
     _left[file]--;
     heldBytes += sizeOf(file, block);
+    _paint(file, block, 1);
     return true;
   }
 
@@ -83,6 +97,38 @@ class Blocks {
     _held[n >> 3] &= ~(1 << (n & 7));
     _left[file]++;
     heldBytes -= sizeOf(file, block);
+    _paint(file, block, -1);
+  }
+
+  void _paint(int file, int block, int sign) {
+    final from = (_offsets[file] + block * blockSize).toDouble();
+    final to = from + sizeOf(file, block);
+    for (
+      var cell = (from / _cellSize).floor().clamp(0, pictureCells - 1);
+      cell < pictureCells && cell * _cellSize < to;
+      cell++
+    ) {
+      final start = max(from, cell * _cellSize);
+      final end = min(to, (cell + 1) * _cellSize);
+      if (end > start) _cells[cell] += sign * (end - start);
+    }
+  }
+
+  /// What has arrived and where, whatever the size: [pictureCells] equal
+  /// slices of all the bytes, each 0 (nothing) to 255 (all of it).
+  Uint8List picture() {
+    final out = Uint8List(pictureCells);
+    if (heldBytes == 0) return out;
+    for (var i = 0; i < pictureCells; i++) {
+      final share = _cells[i] / _cellSize;
+      // Never says "all of it" early, or "nothing" when there is something.
+      out[i] = share > 0.99999
+          ? 255
+          : share < 0.00001
+          ? 0
+          : (share * 255).floor().clamp(1, 254);
+    }
+    return out;
   }
 
   void removeFile(int file) {

@@ -171,6 +171,60 @@ void main() {
     }
   });
 
+  group('the picture of what has arrived', () {
+    test('one small file covers everything at once', () {
+      final b = Blocks([const FileEntry('note', 10, 0)]);
+      expect(b.picture(), everyElement(0));
+      b.add(0, 0);
+      expect(b.picture(), everyElement(255));
+      b.remove(0, 0);
+      expect(b.picture(), everyElement(0));
+    });
+
+    test('shows the places, by size and not by number of files', () {
+      final b = Blocks([
+        for (var i = 0; i < 1000; i++) FileEntry('tiny$i', 100, 0),
+        const FileEntry('film', blockSize * 240, 0),
+      ]);
+      for (var i = 0; i < 1000; i++) {
+        b.add(i, 0);
+      }
+      // A thousand tiny files are still next to nothing.
+      expect(b.picture()[0], inInclusiveRange(1, 20));
+      expect(b.picture().skip(1), everyElement(0));
+      for (var n = 120; n < 240; n++) {
+        b.add(1000, n);
+      }
+      expect(b.picture().sublist(2, 59), everyElement(0));
+      expect(b.picture().sublist(61), everyElement(255));
+      for (var n = 0; n < 120; n++) {
+        b.add(1000, n);
+      }
+      expect(b.picture(), everyElement(255));
+    });
+
+    test('odd sizes add up', () {
+      final random = Random(7);
+      final files = [
+        for (var i = 0; i < 300; i++)
+          FileEntry('$i', random.nextInt(blockSize * 5), 0),
+      ];
+      final b = Blocks(files);
+      final all = [
+        for (var f = 0; f < files.length; f++)
+          for (var n = 0; n < b.count(f); n++) (f, n),
+      ]..shuffle(random);
+      for (final (f, n) in all) {
+        b.add(f, n);
+      }
+      expect(b.picture(), everyElement(255));
+      for (final (f, n) in all) {
+        b.remove(f, n);
+      }
+      expect(b.picture(), everyElement(0));
+    });
+  });
+
   group('records', () {
     final key = randomBytes(32), prefix = randomBytes(16);
     for (final c in Cipher.values) {

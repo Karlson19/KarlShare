@@ -273,6 +273,7 @@ abstract class Transfer {
       problem: problem,
       detail: detail,
       folder: folder,
+      picture: blocks.picture(),
     );
   }
 

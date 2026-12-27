@@ -3,9 +3,13 @@
 library;
 
 import 'dart:math';
+import 'dart:typed_data';
 
 /// One block is the unit of sending, checking, confirming and resuming.
 const int blockSize = 1 << 20;
+
+/// How finely [TransferView.picture] shows what has arrived.
+const int pictureCells = 120;
 
 const int protocolVersion = 5;
 const int beaconPort = 8987;
@@ -238,6 +242,7 @@ class TransferView {
     this.problem,
     this.detail,
     this.folder,
+    this.picture,
   });
 
   final String id;
@@ -271,6 +276,10 @@ class TransferView {
 
   /// The folder received files are saved in.
   final String? folder;
+
+  /// Which parts have arrived: [pictureCells] equal slices of the whole
+  /// transfer, each 0 to 255. The same on both devices.
+  final Uint8List? picture;
 
   double get progress => totalBytes == 0
       ? (state == TransferState.completed ? 1 : 0)
