@@ -97,6 +97,7 @@ Parcel transfer(
   Problem? problem,
   int skipped = 0,
   bool pausedByPeer = false,
+  double speed = 71.4e6,
   int files = 7,
   String id = 'one',
   PeerView? peer,
@@ -149,9 +150,11 @@ Parcel transfer(
           doneFiles: finished,
           startedAt: DateTime(2026),
           skippedFiles: skipped,
-          speed: state == TransferState.active ? 71.4e6 : 0,
+          speed: state == TransferState.active ? speed : 0,
           averageSpeed: 68.2e6,
-          secondsLeft: state == TransferState.active ? 16 : null,
+          secondsLeft: state == TransferState.active && speed > 1024
+              ? 16
+              : null,
           code: code,
           problem: problem,
           pausedByPeer: pausedByPeer,
@@ -327,6 +330,11 @@ final List<Scene> scenes = [
   (
     't_sending',
     (ks) => TransferPage(transfer(ks, TransferState.active, done: .43)),
+  ),
+  (
+    't_stalled',
+    (ks) =>
+        TransferPage(transfer(ks, TransferState.active, done: .43, speed: 155)),
   ),
   (
     't_receiving',

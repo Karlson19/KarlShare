@@ -661,10 +661,16 @@ class _Stage extends StatelessWidget {
             v.doneBytes > 0);
     if (!shown) return null;
     final (String first, String second) = switch (v.state) {
-      TransferState.active => (
-        v.speed > 0 ? speedText(v.speed) : 'Starting',
+      TransferState.active when v.speed <= 0 => (
+        'Starting',
         leftText(v.secondsLeft),
       ),
+      // The average is running out: nothing has come for a few seconds.
+      TransferState.active when v.speed < 1024 => (
+        'No signal',
+        'Waiting for ${v.peerName}',
+      ),
+      TransferState.active => (speedText(v.speed), leftText(v.secondsLeft)),
       TransferState.paused => (
         'Paused',
         v.pausedByPeer ? 'by ${v.peerName}' : 'by you',

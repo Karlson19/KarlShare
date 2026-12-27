@@ -313,7 +313,9 @@ class Blank extends StatelessWidget {
 void say(BuildContext context, String text) =>
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(content: Text(text), width: context.isWide ? 440 : null),
+      );
 
 /// One of a few, side by side. The mark slides to what was chosen.
 class Choice<T> extends StatelessWidget {

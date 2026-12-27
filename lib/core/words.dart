@@ -154,8 +154,8 @@ class Trouble {
       case Problem.wrongDevice:
         return Trouble(
           'A different device answered',
-          'The address now belongs to someone else. Scan the code on $other '
-              'to be sure.',
+          'The address now belongs to someone else. Tap Receive on $other to '
+              'see its code and address.',
           retry: false,
         );
       case Problem.codeMismatch:
