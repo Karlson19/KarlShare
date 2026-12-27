@@ -225,15 +225,59 @@ class Drape {
   /// Light falls from the upper left, in front.
   static const _lx = -.60, _ly = -.20, _lz = .775;
 
+  // The points are few so that moving them is cheap. For drawing, a curve is
+  // laid through them, twice as fine each way, or the hem would show corners.
+  late final int _fineCols = cols * 2 - 1;
+  late final int _fineRows = rows * 2 - 1;
+  late final Float64List _fine = Float64List(_fineCols * _fineRows * 3);
+
+  void _smooth() {
+    final f = _fine, wide = _fineCols * 3;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        final from = (r * cols + c) * 3, to = r * 2 * wide + c * 6;
+        f[to] = _now[from];
+        f[to + 1] = _now[from + 1];
+        f[to + 2] = _now[from + 2];
+      }
+    }
+    for (var r = 0; r < _fineRows; r += 2) {
+      for (var c = 1; c < _fineCols; c += 2) {
+        _between(r * wide + c * 3, 3, c == 1, c == _fineCols - 2);
+      }
+    }
+    for (var r = 1; r < _fineRows; r += 2) {
+      for (var c = 0; c < _fineCols; c++) {
+        _between(r * wide + c * 3, wide, r == 1, r == _fineRows - 2);
+      }
+    }
+  }
+
+  /// The point half way along the curve through its four neighbours, which are
+  /// one and three [step]s to either side.
+  void _between(int at, int step, bool first, bool last) {
+    final f = _fine;
+    for (var i = at; i < at + 3; i++) {
+      final b = f[i - step], c = f[i + step];
+      final a = first ? 2 * b - c : f[i - step * 3];
+      final d = last ? 2 * c - b : f[i + step * 3];
+      f[i] = (9 * (b + c) - a - d) / 16;
+    }
+  }
+
+  double _fx(int c, int r) => _fine[(r * _fineCols + c) * 3];
+  double _fy(int c, int r) => _fine[(r * _fineCols + c) * 3 + 1];
+  double _fz(int c, int r) => _fine[(r * _fineCols + c) * 3 + 2];
+
   double _light(int c, int r) {
-    final l = max(0, c - 1), o = min(cols - 1, c + 1);
-    final u = max(0, r - 1), d = min(rows - 1, r + 1);
-    final ax = x(o, r) - x(l, r),
-        ay = y(o, r) - y(l, r),
-        az = z(o, r) - z(l, r);
-    final bx = x(c, d) - x(c, u),
-        by = y(c, d) - y(c, u),
-        bz = z(c, d) - z(c, u);
+    final l = max(0, c - 1), o = min(_fineCols - 1, c + 1);
+    final u = max(0, r - 1), d = min(_fineRows - 1, r + 1);
+    final ax = _fx(o, r) - _fx(l, r),
+        ay = _fy(o, r) - _fy(l, r),
+        az = _fz(o, r) - _fz(l, r);
+    final bx = _fx(c, d) - _fx(c, u),
+        by = _fy(c, d) - _fy(c, u),
+        bz = _fz(c, d) - _fz(c, u);
     final nx = ay * bz - az * by,
         ny = az * bx - ax * bz,
         nz = ax * by - ay * bx;
@@ -252,8 +296,9 @@ class Drape {
     required double bandLength,
     double shade = 1,
   }) {
-    final across = upright ? cols : rows;
-    final along = upright ? rows : cols;
+    _smooth();
+    final across = upright ? _fineCols : _fineRows;
+    final along = upright ? _fineRows : _fineCols;
     final per = (across - 1) ~/ strips;
     assert(per * strips == across - 1, 'points must fall on the seams');
     final count = strips * (per + 1) * along;
@@ -263,7 +308,7 @@ class Drape {
     final order = Uint16List(strips * per * (along - 1) * 6);
     final cut = (upright ? width : height) / strips;
     final scale = bandWidth / cut;
-    final step = (upright ? _dy : width / (cols - 1)) * scale;
+    final step = (upright ? _dy : width / (cols - 1)) / 2 * scale;
     var v = 0, o = 0;
     for (var s = 0; s < strips; s++) {
       final shift = ((s * .37) % 1) * bandLength;
@@ -272,9 +317,9 @@ class Drape {
           final c = upright ? s * per + i : j;
           final r = upright ? j : s * per + i;
           // A little closer looks a little larger.
-          final near = 1 + z(c, r) / 900;
-          place[v * 2] = (x(c, r) - width / 2) * near + width / 2;
-          place[v * 2 + 1] = y(c, r) * near;
+          final near = 1 + _fz(c, r) / 900;
+          place[v * 2] = (_fx(c, r) - width / 2) * near + width / 2;
+          place[v * 2 + 1] = _fy(c, r) * near;
           thread[v * 2] = shift + j * step;
           // Half a pixel in, so that no strip borrows its neighbour's edge.
           thread[v * 2 + 1] = .5 + i / per * (bandWidth - 1);

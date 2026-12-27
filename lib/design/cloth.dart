@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -131,7 +132,10 @@ class _ClothState extends State<Cloth> with SingleTickerProviderStateMixin {
     super.didUpdateWidget(old);
     if (old.id != widget.id) _load();
     final target = _target();
-    if (target.length != _shown.length) _shown = target;
+    if (target.length != _shown.length) {
+      _shown = target;
+      _painted = Float32List.fromList(target);
+    }
     if (!widget.finished && old.finished) {
       _sewn = 0;
       _drape = null;
@@ -139,19 +143,57 @@ class _ClothState extends State<Cloth> with SingleTickerProviderStateMixin {
     _wake();
   }
 
+  /// Weaving goes in beats, as it does on a loom. A transfer can take an hour,
+  /// and a screen that redraws itself 60 or 120 times a second all that time
+  /// takes the battery, and on a small phone the speed, with it.
+  Timer? _beat;
+  static const _beatTime = Duration(milliseconds: 40);
+  late Float32List _painted = Float32List.fromList(_shown);
+
+  /// Moves by itself, and needs every frame.
+  bool get _lively => widget.searching || widget.finished;
+
   void _wake() {
-    if (_ticker.isActive) return;
-    _last = Duration.zero;
-    _ticker.start();
+    if (_lively) {
+      _beat?.cancel();
+      _beat = null;
+      if (_ticker.isActive) return;
+      _last = Duration.zero;
+      _ticker.start();
+    } else {
+      _ticker.stop();
+      _beat ??= Timer.periodic(_beatTime, (_) => _onBeat());
+    }
   }
 
-  void _tick(Duration now) {
-    final dt = min((now - _last).inMicroseconds / 1e6, .1);
-    _last = now;
+  void _onBeat() {
+    final (moved, busy) = _follow(_beatTime.inMilliseconds / 1000);
+    if (moved) {
+      // Less than a pixel is not worth a frame.
+      final pixel =
+          _shown.length /
+          max(1, widget.strips) /
+          max(1, _size.width * MediaQuery.devicePixelRatioOf(context));
+      var most = busy ? 0.0 : 1.0;
+      if (_dim != 1 && _dim != .5) most = 1;
+      for (var i = 0; i < _shown.length && most < pixel; i++) {
+        most = max(most, (_shown[i] - _painted[i]).abs());
+      }
+      if (most >= pixel) {
+        _painted = Float32List.fromList(_shown);
+        _repaint.value++;
+      }
+    }
+    if (!busy) {
+      _beat?.cancel();
+      _beat = null;
+    }
+  }
+
+  /// Follows the engine, which speaks five times a second, without steps.
+  (bool moved, bool busy) _follow(double dt) {
     final still = context.isStill;
     var moved = false, busy = false;
-
-    // Follow the engine, which speaks five times a second, without steps.
     final p = widget.picture;
     final follow = still ? 1.0 : 1 - exp(-dt / .12);
     for (var i = 0; i < _shown.length; i++) {
@@ -172,6 +214,15 @@ class _ClothState extends State<Cloth> with SingleTickerProviderStateMixin {
       _dim = (_dim - dim).abs() < .01 ? dim : _dim + (dim - _dim) * follow;
       busy = busy || _dim != dim;
     }
+    return (moved, busy);
+  }
+
+  void _tick(Duration now) {
+    final dt = min((now - _last).inMicroseconds / 1e6, .1);
+    _last = now;
+    final still = context.isStill;
+    final p = widget.picture;
+    var (moved, busy) = _follow(dt);
     if (widget.searching && !still) {
       _shuttle = (_shuttle + dt / 3.6) % 1;
       moved = busy = true;
@@ -200,6 +251,7 @@ class _ClothState extends State<Cloth> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _beat?.cancel();
     _ticker.dispose();
     _repaint.dispose();
     super.dispose();

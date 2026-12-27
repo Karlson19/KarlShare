@@ -203,12 +203,7 @@ class PastPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${p.outgoing ? 'To' : 'From'} ${p.peerName}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Type.big.copyWith(color: d.onField),
-                      ),
+                      Headline('${p.outgoing ? 'To' : 'From'} ${p.peerName}'),
                       const SizedBox(height: 6),
                       Text(
                         '${dayText(p.at)} at ${clockText(p.at)}. '

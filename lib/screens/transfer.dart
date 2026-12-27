@@ -176,12 +176,28 @@ class _TransferPageState extends State<TransferPage> {
                       ],
                     ),
                   ),
-                  if (showFiles)
-                    Container(
-                      width: 400,
-                      color: d.surface,
-                      child: CustomScrollView(slivers: _files(context, v)),
-                    ),
+                  // There from the start, so that nothing jumps later.
+                  Container(
+                    width: 400,
+                    color: d.surface,
+                    child: showFiles
+                        ? CustomScrollView(slivers: _files(context, v))
+                        : Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('First, the digits', style: Type.title),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'The files are listed here once both of you '
+                                  'know who is on the other end.',
+                                  style: Type.support.copyWith(color: d.ink2),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
                 ],
               )
             : CustomScrollView(
@@ -464,9 +480,8 @@ class _Stage extends StatelessWidget {
   );
 
   Widget _words(BuildContext context) {
-    final v = parcel.view, d = context.dyes, wide = context.isWide;
+    final v = parcel.view, d = context.dyes;
     final who = v.peerName.isEmpty ? 'the other device' : v.peerName;
-    final head = (wide ? Type.giant : Type.huge).copyWith(color: d.onField);
     final under = Type.body.copyWith(color: d.onField2);
     final files = '${count(v.fileCount, 'file')}, ${sizeText(v.totalBytes)}';
 
@@ -531,23 +546,10 @@ class _Stage extends StatelessWidget {
       TransferState.confirming || TransferState.asking => v.code,
       _ => null,
     };
-    // Long names get a size that fits them in two lines.
-    final size = title.length > (wide ? 34 : 22)
-        ? (wide ? Type.huge : Type.big).copyWith(color: d.onField)
-        : head;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          liveRegion: true,
-          header: true,
-          child: Text(
-            title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: size,
-          ),
-        ),
+        Semantics(liveRegion: true, child: Headline(title)),
         if (more != null) ...[
           const SizedBox(height: 8),
           ConstrainedBox(

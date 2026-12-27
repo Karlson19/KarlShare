@@ -392,3 +392,45 @@ class Choice<T> extends StatelessWidget {
     );
   }
 }
+
+/// Words as large as they fit in a few lines, without breaking a name in two.
+class Headline extends StatelessWidget {
+  const Headline(this.text, {super.key, this.color});
+
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final sizes = [if (context.isWide) Type.giant, Type.huge, Type.big];
+      final style = sizes.firstWhere(
+        (s) => _fits(s, box.maxWidth, scaler, s == Type.big ? 3 : 2),
+        orElse: () => Type.title,
+      );
+      return Semantics(
+        header: true,
+        child: Text(
+          text,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: style.copyWith(color: color ?? context.dyes.onField),
+        ),
+      );
+    },
+  );
+
+  bool _fits(TextStyle style, double width, TextScaler scaler, int lines) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: lines,
+    )..layout(maxWidth: width);
+    // Its longest word is what it needs at the least.
+    final fits = !p.didExceedMaxLines && p.minIntrinsicWidth <= width;
+    p.dispose();
+    return fits;
+  }
+}
