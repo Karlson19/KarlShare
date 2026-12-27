@@ -627,6 +627,33 @@ void main() {
       expect(v.problem, Problem.sourceMissing);
     });
 
+    test('a picked file that is gone is reported, not forgotten', () async {
+      final a = await Device.start('ama'), b = await Device.start('kofi');
+      await introduce(a, b);
+      final id = send(a, ToPeer(b.engine.id), [
+        '${temp.path}/not there',
+        randomFile('x', 10).path,
+      ]);
+      expect((await a.reaches(id, TransferState.completed)).skippedFiles, 1);
+      expect((await b.reaches(id, TransferState.completed)).skippedFiles, 1);
+      expect(a.files[id]![0]!.problem, Problem.sourceMissing);
+    });
+
+    test('trying again after nobody answered', () async {
+      final a = await Device.start('ama'), wire = await Wire.start();
+      wire.cut = true;
+      final id = send(a, ToAddress('127.0.0.1:${wire.port}'), [
+        randomFile('x', 10).path,
+      ]);
+      await a.reaches(id, TransferState.failed);
+      final b = await Device.start('kofi');
+      wire
+        ..cut = false
+        ..target = b.ready.controlPort;
+      a.does(Resume(id));
+      await a.reaches(id, TransferState.confirming);
+    });
+
     test('a save folder that cannot be written', () async {
       final locked = Directory('${temp.path}/locked')..createSync();
       Process.runSync('chmod', ['500', locked.path]);

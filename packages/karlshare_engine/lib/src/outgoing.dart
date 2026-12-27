@@ -30,6 +30,7 @@ class Outgoing extends Transfer {
   bool get agreed => _agreed;
 
   bool _ready = false;
+  Target? _target;
   int _epoch = 0;
   Uint8List _key = Uint8List(0);
   Link? _offeredOn;
@@ -52,6 +53,7 @@ class Outgoing extends Transfer {
   // ---- starting ------------------------------------------------------------
 
   Future<void> begin(Target target) async {
+    _target = target;
     setState(TransferState.connecting);
     final reading = _readSources();
     // Both take time and neither needs the other.
@@ -70,7 +72,7 @@ class Outgoing extends Transfer {
     peerId = link.peerId;
     peerName = link.peerName;
     peerOs = link.peerOs;
-    if (files.isEmpty) {
+    if (dropped.length == files.length) {
       return setState(TransferState.failed, Problem.sourceMissing);
     }
     _ready = true;
@@ -83,9 +85,17 @@ class Outgoing extends Transfer {
   Future<void> _readSources() async {
     final entries = <FileEntry>[];
     final sources = <SourceItem>[];
-    Future<void> add(String path, String name) async {
+    dropped.clear();
+    Future<void> add(String path, String name, {bool picked = false}) async {
       final s = await FileStat.stat(path);
-      if (s.type != FileSystemEntityType.file) return;
+      if (s.type != FileSystemEntityType.file) {
+        if (!picked) return;
+        // Someone chose this one, so say that it did not go.
+        dropped[entries.length] = Problem.sourceMissing;
+        entries.add(FileEntry(name, 0, 0));
+        sources.add(SourceItem(location: path, name: name, size: 0));
+        return;
+      }
       final modified = s.modified.millisecondsSinceEpoch;
       entries.add(FileEntry(name, s.size, modified));
       sources.add(
@@ -100,8 +110,9 @@ class Outgoing extends Transfer {
 
     for (final item in _wanted) {
       if (item.isUri) {
-        if (item.size < 0) continue;
-        entries.add(FileEntry(item.name, item.size, item.modified));
+        final known = item.size >= 0;
+        if (!known) dropped[entries.length] = Problem.sourceMissing;
+        entries.add(FileEntry(item.name, known ? item.size : 0, item.modified));
         sources.add(item);
       } else if (FileSystemEntity.isDirectorySync(item.location)) {
         final root = Directory(item.location);
@@ -126,7 +137,7 @@ class Outgoing extends Transfer {
           // The folder went away; what was found still goes.
         }
       } else {
-        await add(item.location, item.name);
+        await add(item.location, item.name, picked: true);
       }
     }
     _sources = sources;
@@ -313,7 +324,9 @@ class Outgoing extends Transfer {
       link.send({'t': 'drop', 'id': id, 'file': file, 'code': why.name});
     }
     for (var f = 0; f < files.length; f++) {
-      if (filed.contains(f) || blocks.heldIn(f) > 0) fileChanged(f);
+      if (filed.contains(f) || dropped.containsKey(f) || blocks.heldIn(f) > 0) {
+        fileChanged(f);
+      }
     }
     nowMoving();
     _seal([
@@ -557,7 +570,7 @@ class Outgoing extends Transfer {
 
   @override
   void retry() {
-    if (!_ready) return;
+    if (!_ready) return unawaited(begin(_target!));
     setState(TransferState.reconnecting);
     final link = this.link;
     link != null ? _offer(link) : engine.keepTrying(peerId, now: true);
