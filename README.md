@@ -34,6 +34,9 @@ Ghana, and [DESIGN.md](DESIGN.md) says what was made of it.
    scan its code, and a computer joins it like any Wi-Fi.
 4. **By typed address**, when nothing else works.
 
+When one of them cannot be reached, because of a firewall for example, it is asked to
+connect from its side instead.
+
 ## Where it stands
 
 Version 2 is a rewrite of the engine and of the whole app. It cannot talk to
@@ -82,7 +85,8 @@ To sign an Android release, put `key.properties` in `android/` with `storeFile`,
 debug key of your computer: fine for trying out, but it cannot update an app that was
 signed elsewhere.
 
-If a firewall is on, let in UDP 8987 and TCP 8988 and 8989.
+A firewall is usually no problem, because the other device can connect instead. If
+both have one, let in UDP 8987 and TCP 8988 and 8989.
 
 ## Try the engine without the app
 
@@ -107,6 +111,7 @@ flutter test                                    # draws and checks every screen
 cd packages/karlshare_engine && dart test       # real transfers, broken on purpose
 KS_BIG=1 dart test test/big_test.dart           # a 4.5 GB file, needs 5 GB free
 tool/test_full_disk.sh                          # a disk that runs full (Linux)
+tool/one_way.sh <ks> <file>                     # past a firewall that lets nobody in (Linux)
 ```
 
 The engine's tests drop connections half way, change bytes on the way, kill the

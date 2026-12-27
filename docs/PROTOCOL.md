@@ -26,7 +26,8 @@ A beacon is one JSON datagram:
 {"k":"karlshare","v":5,"t":"here","id":"<64 hex>","name":"Ama's phone","os":"android","port":8988}
 ```
 
-`t` is `here` (I exist), `who` (I exist, please answer me directly) or `bye`.
+`t` is `here` (I exist), `who` (I exist, please answer me directly), `bye`, or
+`call` (please dial me; see below).
 Beacons leave through every real network interface in three ways, because
 networks block different ones:
 
@@ -37,6 +38,19 @@ networks block different ones:
    blocks the other two, and on routers that drop broadcast.
 
 A beacon is a hint and is never trusted. Identity is proven in section 4.
+
+### Call me back
+
+A firewall or an odd router can let one device dial the other but not the other
+way round. Windows blocks incoming connections until told otherwise. So when a
+dial fails, or has not succeeded after 1.2 s, the device sends a beacon with
+`"t":"call"` and `"to":"<id>"`, once a second for six seconds, and the other side
+dials instead. It goes back along the way the other device was last heard, which
+is what lets it through a firewall that only admits answers.
+
+This gives the caller nothing: it could have dialled itself, and it still has to
+prove who it is. A device that is hidden from others only answers devices it has
+met.
 
 ## 3. Connecting without discovery
 
@@ -86,8 +100,11 @@ to its nonce before seeing the server's, so an attacker gets one guess in a
 million, not unlimited tries. Files move only after **both** people confirm: the
 sender's device first sends `knock {id}`, which shows the digits on the other
 screen and says nothing about the files, and sends the offer once its own person
-has said the digits match. Each device then remembers the other's key and never
+has said the digits match.Each device then remembers the other's key and never
 asks again. `known` tells each side whether the other still remembers it.
+
+Both screens show the digits until both people have agreed to something on this
+link, and not after that.
 
 ### QR codes skip the digits
 

@@ -49,6 +49,10 @@ class _Seen {
   int port;
   bool outdated;
   final Map<String, DateTime> addresses = {};
+
+  /// Where its last word came in, and from which port. An answer that goes back
+  /// the same way passes firewalls that let nothing else in.
+  final Map<String, (RawDatagramSocket, int)> heard = {};
 }
 
 class NearbyDevice {
@@ -77,6 +81,7 @@ class Discovery {
     required this.os,
     required this.port,
     required this.onChanged,
+    required this.onCalled,
     this.listenPort = beaconPort,
   });
 
@@ -85,6 +90,9 @@ class Discovery {
   final int port;
   final int listenPort;
   final void Function() onChanged;
+
+  /// Another device asks us to dial it, because it cannot dial us.
+  final void Function(String id, String address, int port) onCalled;
 
   String _name;
   bool _visible = true;
@@ -200,6 +208,8 @@ class Discovery {
     _announce();
   }
 
+  bool get visible => _visible;
+
   set visible(bool v) {
     if (_visible == v) return;
     if (!v) _say('bye');
@@ -233,12 +243,13 @@ class Discovery {
     final before = _seen.length;
     _seen.removeWhere((_, s) {
       s.addresses.removeWhere((_, t) => now.difference(t) > _expiry);
+      s.heard.removeWhere((a, _) => !s.addresses.containsKey(a));
       return s.addresses.isEmpty;
     });
     if (_seen.length != before) onChanged();
   }
 
-  List<int> _beacon(String type) => utf8.encode(
+  List<int> _beacon(String type, {String? to}) => utf8.encode(
     jsonEncode({
       'k': 'karlshare',
       'v': protocolVersion,
@@ -247,8 +258,38 @@ class Discovery {
       'name': _name,
       'os': os,
       'port': port,
+      'to': ?to,
     }),
   );
+
+  final Set<String> _calling = {};
+
+  /// Asks a nearby device to dial us, until [stopCalling].
+  void call(String peerId) {
+    _calling.add(peerId);
+    _call(peerId);
+  }
+
+  void stopCalling(String peerId) => _calling.remove(peerId);
+
+  void _call(String peerId) {
+    final seen = _seen[peerId];
+    if (seen == null || _stopped) return;
+    final data = _beacon('call', to: peerId);
+    for (final address in seen.addresses.keys) {
+      final to = InternetAddress(address);
+      if (seen.heard[address] case (final socket, final port)) {
+        try {
+          socket.send(data, to, port);
+        } on SocketException {
+          // That adapter has gone.
+        }
+      }
+      for (final s in _senders.values) {
+        _sendTo(s, data, to);
+      }
+    }
+  }
 
   void _announce({bool ask = false}) {
     if (ask) {
@@ -348,6 +389,12 @@ class Discovery {
     }
     final theirPort = j['port'];
     if (theirPort is! int || theirPort < 1 || theirPort > 65535) return;
+    if (j['t'] == 'call') {
+      if (j['to'] == id && j['v'] == protocolVersion) {
+        onCalled(theirId as String, d.address.address, theirPort);
+      }
+      return;
+    }
     _note(
       theirId as String,
       cleanName(j['name']),
@@ -356,6 +403,9 @@ class Discovery {
       d.address.address,
       outdated: j['v'] != protocolVersion,
     );
+    _seen[theirId]?.heard[d.address.address] = (socket!, d.port);
+    // Right after it spoke is when its firewall is most likely to let us in.
+    if (_calling.contains(theirId)) _call(theirId);
   }
 
   /// KarlShare 1.x beacons: worth showing, so people know to update.

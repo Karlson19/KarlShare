@@ -94,7 +94,11 @@ class _Cli {
         }
         _exit.complete(0);
       case 'receive':
-        host.send(const CreateInvite());
+        // Like the app's first screen: asking around also makes this device's
+        // own firewall let the answers in.
+        host
+          ..send(const SetLooking(true))
+          ..send(const CreateInvite());
       case 'send':
         await _send();
     }

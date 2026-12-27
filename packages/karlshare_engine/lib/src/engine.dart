@@ -29,6 +29,7 @@ class EngineConfig {
     this.dataPort = 8989,
     this.beaconPort = 8987,
     this.advertisedDataPort,
+    this.advertisedControlPort,
     this.preferChaCha = false,
   });
 
@@ -46,6 +47,7 @@ class EngineConfig {
 
   /// For tests that put something between two devices.
   final int? advertisedDataPort;
+  final int? advertisedControlPort;
 
   /// For measurements: behave like a processor without AES.
   final bool preferChaCha;
@@ -120,9 +122,10 @@ class Engine {
         id: id,
         name: config.name,
         os: config.os,
-        port: _server.port,
+        port: config.advertisedControlPort ?? _server.port,
         listenPort: config.beaconPort,
         onChanged: _onNearbyChanged,
+        onCalled: _onCalled,
       )..visible = config.visible;
       await _discovery!.start();
     }
@@ -417,17 +420,24 @@ class Engine {
           ...?near?.addresses,
           ...?_book[target.id]?.addresses,
         };
-        return _dial([
+        return _dialOrCall(target.id, [
           for (final a in addresses) (a, near?.port ?? last ?? controlPort),
-        ], expect: target.id);
+        ]);
       case ToInvite():
         final i = Invite.parse(target.link);
         if (i == null) throw const LinkFailure(Problem.outdated, 'code');
-        return _dial(
-          [for (final a in i.addresses) (a, i.port)],
-          expect: i.id,
-          secret: i.secret,
-        );
+        try {
+          return await _dial(
+            [for (final a in i.addresses) (a, i.port)],
+            expect: i.id,
+            secret: i.secret,
+          );
+        } on LinkFailure catch (e) {
+          // The code only helps the side that dials. If we cannot, but have
+          // heard from the device, it can dial us and both compare digits.
+          if (e.problem != Problem.unreachable || !_isNear(i.id)) rethrow;
+          return reach(ToPeer(i.id));
+        }
       case ToAddress():
         final a = parseAddress(target.address);
         if (a == null) throw const LinkFailure(Problem.unreachable, 'address');
@@ -436,6 +446,67 @@ class Engine {
   }
 
   final Map<String, int> _lastPort = {};
+
+  bool _isNear(String peerId) =>
+      _discovery?.devices.any((d) => d.id == peerId && !d.outdated) ?? false;
+
+  /// Told about the next link with a device, whichever side dialled.
+  final Map<String, List<Completer<Link>>> _expected = {};
+
+  /// Dials, and if that takes long or fails asks the device to dial us. Between
+  /// the two, one firewall or one odd router is not enough to keep us apart.
+  Future<Link> _dialOrCall(String peerId, List<(String, int)> addresses) async {
+    final won = Completer<Link>();
+    final failed = Completer<LinkFailure>();
+    (_expected[peerId] ??= []).add(won);
+    unawaited(
+      _dial(addresses, expect: peerId).then<void>(
+        (link) => won.isCompleted ? null : won.complete(link),
+        onError: (Object e) => failed.complete(
+          e is LinkFailure ? e : LinkFailure(Problem.internal, '$e'),
+        ),
+      ),
+    );
+    Future<void> orAfter(Duration d, [Future<Object>? early]) =>
+        Future.any([won.future, ?early, Future<void>.delayed(d)]);
+    try {
+      await orAfter(const Duration(milliseconds: 1200), failed.future);
+      for (var i = 0; i < 6 && !won.isCompleted && !_stopped; i++) {
+        if (!_isNear(peerId)) break;
+        _discovery!.call(peerId);
+        await orAfter(const Duration(seconds: 1));
+      }
+      if (won.isCompleted) return await won.future;
+      return await Future.any([won.future, failed.future.then((e) => throw e)]);
+    } finally {
+      _discovery?.stopCalling(peerId);
+      _expected[peerId]?.remove(won);
+      if (_expected[peerId]?.isEmpty ?? false) _expected.remove(peerId);
+    }
+  }
+
+  final Set<String> _answering = {};
+
+  /// A device that cannot dial us asks us to dial it. That gives it nothing it
+  /// would not have by dialling: it still has to prove who it is.
+  Future<void> _onCalled(String peerId, String address, int port) async {
+    if (_stopped) return;
+    if (_book[peerId] == null && !(_discovery?.visible ?? false)) return;
+    final up = _links[peerId];
+    // A second call for a link we have just made.
+    if (up != null &&
+        DateTime.now().difference(up.since) < const Duration(seconds: 10)) {
+      return;
+    }
+    if (_answering.length >= 4 || !_answering.add(peerId)) return;
+    try {
+      await _dial([(address, port)], expect: peerId);
+    } on LinkFailure {
+      // It keeps calling as long as it cares.
+    } finally {
+      _answering.remove(peerId);
+    }
+  }
 
   /// Tries every address, a moment apart, and keeps the first that proves to
   /// be the right device.
@@ -536,6 +607,9 @@ class Engine {
       );
     }
     link.start(_onMessage, _onLinkClosed);
+    for (final w in [...?_expected[link.peerId]]) {
+      if (!w.isCompleted) w.complete(link);
+    }
     _peersChanged();
     for (final t in _of(link.peerId)) {
       if (_links[link.peerId] == link) t.onLinkUp(link);
