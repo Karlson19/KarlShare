@@ -1,57 +1,42 @@
 package com.karlshare.karlshare
 
 import android.content.Context
-import com.karlshare.karlshare.apps.InstalledAppsService
-import com.karlshare.karlshare.discovery.DiscoveryService
-import com.karlshare.karlshare.discovery.HotspotManager
-import com.karlshare.karlshare.transfer.StoreChannel
-import com.karlshare.karlshare.transfer.TransferEngine
+import android.content.Intent
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import java.util.UUID
 
+/**
+ * Only a window. The Flutter engine, and the transfer engine inside it, belong
+ * to the process, so closing this screen does not stop a transfer.
+ */
 class MainActivity : FlutterActivity() {
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        Bridge.engine(context)
 
-    private var discovery: DiscoveryService? = null
-    private var transfer: TransferEngine? = null
-    private var apps: InstalledAppsService? = null
-    private var hotspot: HotspotManager? = null
-    private var store: StoreChannel? = null
+    override fun shouldDestroyEngineWithHost() = false
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Bridge.activity = this
+        if (savedInstanceState == null) Bridge.received(intent)
+    }
 
-        val messenger = flutterEngine.dartExecutor.binaryMessenger
-        val id = deviceId(applicationContext)
-        discovery = DiscoveryService(applicationContext, messenger, id)
-        transfer = TransferEngine(applicationContext, messenger, id)
-        apps = InstalledAppsService(applicationContext, messenger)
-        hotspot = HotspotManager(applicationContext, messenger)
-        store = StoreChannel(applicationContext, messenger)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Bridge.received(intent)
     }
 
     override fun onDestroy() {
-        discovery?.dispose(); discovery = null
-        transfer?.dispose(); transfer = null
-        apps?.dispose(); apps = null
-        hotspot?.dispose(); hotspot = null
-        store?.dispose(); store = null
+        if (Bridge.activity === this) Bridge.activity = null
         super.onDestroy()
     }
 
-    /**
-     * Stable per-install UUID — persists across launches so the same physical
-     * device shows up as the same peer in another device's history. Generated
-     * on first launch and stashed in SharedPreferences.
-     */
-    private fun deviceId(context: Context): UUID {
-        val prefs = context.getSharedPreferences("karlshare_native", Context.MODE_PRIVATE)
-        val existing = prefs.getString("device_id", null)
-        if (existing != null) {
-            return runCatching { UUID.fromString(existing) }.getOrElse { UUID.randomUUID() }
+    @Deprecated("The replacement needs a different activity base class")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!Bridge.files.onResult(requestCode, resultCode, data)) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
         }
-        val fresh = UUID.randomUUID()
-        prefs.edit().putString("device_id", fresh.toString()).apply()
-        return fresh
     }
 }
