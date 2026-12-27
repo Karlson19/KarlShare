@@ -54,7 +54,8 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   windows:
     generate: true
-    image_path: "assets/icon/karlshare.png"
+    image_path: "assets/icon/karlshare_tile.png"
+    icon_size: 256
   macos:
     generate: true
     image_path: "assets/icon/karlshare_macos.png"

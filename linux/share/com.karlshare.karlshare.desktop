@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=KarlShare
+Comment=Send files straight to devices near you
+Exec=karlshare
+Icon=com.karlshare.karlshare
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=send;receive;share;files;wifi;transfer;
+StartupWMClass=com.karlshare.karlshare

@@ -6,6 +6,7 @@ import '../core/open.dart';
 import '../core/words.dart';
 import '../design/cloth.dart';
 import '../design/hanging.dart';
+import '../design/mark.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
 import 'line.dart';
@@ -251,6 +252,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const _Head('About'),
                     KsRow(
+                      leading: const MarkTile(),
                       title: 'KarlShare $appVersion',
                       support: 'Built by Karlson Achegeba in Ghana',
                       trailing: KsButton(
