@@ -48,6 +48,9 @@ dial fails, or has not succeeded after 1.2 s, the device sends a beacon with
 dials instead. It goes back along the way the other device was last heard, which
 is what lets it through a firewall that only admits answers.
 
+The caller keeps dialling every two seconds meanwhile, because the network may just
+have come back.
+
 This gives the caller nothing: it could have dialled itself, and it still has to
 prove who it is. A device that is hidden from others only answers devices it has
 met.
