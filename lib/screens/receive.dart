@@ -140,25 +140,28 @@ class _ReceiveState extends State<Receive> {
               ),
             );
           }
-          return ListView(
-            padding: EdgeInsets.only(
-              bottom: 24 + MediaQuery.paddingOf(context).bottom,
+          return UnderBars(
+            bottom: d.field,
+            child: ListView(
+              padding: EdgeInsets.only(
+                bottom: 24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: head,
+                ),
+                const Rod(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: _code(context),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: below,
+                ),
+              ],
             ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                child: head,
-              ),
-              const Rod(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: _code(context),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                child: below,
-              ),
-            ],
           );
         },
       ),

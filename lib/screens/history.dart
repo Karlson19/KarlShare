@@ -129,31 +129,35 @@ class _HistoryPageState extends State<HistoryPage> {
                                 ? 'There is nothing of this kind yet.'
                                 : 'No file or person matches "$_find".',
                           )
-                        : ListView.builder(
-                            itemCount: rows.length,
-                            padding: EdgeInsets.only(
-                              bottom: 20 + MediaQuery.paddingOf(context).bottom,
-                            ),
-                            itemBuilder: (context, i) => switch (rows[i]) {
-                              final Past p => Dismissible(
-                                key: ValueKey(p.id),
-                                background: ColoredBox(color: d.sunk),
-                                onDismissed: (_) {
-                                  history.remove(p);
-                                  say(context, 'Removed from the list');
-                                },
-                                child: PastRow(p),
+                        : UnderBars(
+                            bottom: d.surface,
+                            child: ListView.builder(
+                              itemCount: rows.length,
+                              padding: EdgeInsets.only(
+                                bottom:
+                                    20 + MediaQuery.paddingOf(context).bottom,
                               ),
-                              final Object day => Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  18,
-                                  20,
-                                  4,
+                              itemBuilder: (context, i) => switch (rows[i]) {
+                                final Past p => Dismissible(
+                                  key: ValueKey(p.id),
+                                  background: ColoredBox(color: d.sunk),
+                                  onDismissed: (_) {
+                                    history.remove(p);
+                                    say(context, 'Removed from the list');
+                                  },
+                                  child: PastRow(p),
                                 ),
-                                child: Text('$day', style: Type.title),
-                              ),
-                            },
+                                final Object day => Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    18,
+                                    20,
+                                    4,
+                                  ),
+                                  child: Text('$day', style: Type.title),
+                                ),
+                              },
+                            ),
                           ),
                   ),
                 ],

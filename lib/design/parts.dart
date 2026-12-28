@@ -270,6 +270,51 @@ class Wall extends StatelessWidget {
   }
 }
 
+/// Keeps what scrolls apart from what the phone draws over it: the clock above,
+/// its three buttons below. The thin line of other phones hides nothing, and
+/// gets no ground of its own.
+class UnderBars extends StatelessWidget {
+  const UnderBars({
+    super.key,
+    this.top,
+    required this.bottom,
+    required this.child,
+  });
+
+  final Color? top;
+  final Color bottom;
+  final Widget child;
+
+  static const buttons = ValueKey('ground for the buttons of the phone');
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    return Stack(
+      children: [
+        child,
+        if (top case final top?)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: safe.top,
+            child: ColoredBox(color: top),
+          ),
+        if (safe.bottom >= 36)
+          Positioned(
+            key: buttons,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: safe.bottom,
+            child: ColoredBox(color: bottom),
+          ),
+      ],
+    );
+  }
+}
+
 /// Takes the room that is left and asks for none, so that a page still scrolls
 /// when there is none. What is inside may then look at how much it got.
 class Leftover extends SingleChildRenderObjectWidget {

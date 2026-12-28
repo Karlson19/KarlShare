@@ -211,26 +211,31 @@ class _TransferPageState extends State<TransferPage> {
                   ),
                 ],
               )
-            : CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(child: main),
-                  if (showFiles)
-                    DecoratedSliver(
-                      decoration: BoxDecoration(
-                        color: d.surface,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(24),
+            : UnderBars(
+                bottom: showFiles ? d.surface : d.field,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(child: main),
+                    if (showFiles)
+                      DecoratedSliver(
+                        decoration: BoxDecoration(
+                          color: d.surface,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                        ),
+                        sliver: SliverMainAxisGroup(
+                          slivers: _files(context, v),
                         ),
                       ),
-                      sliver: SliverMainAxisGroup(slivers: _files(context, v)),
-                    ),
-                  if (showFiles)
-                    // Keeps the surface going to the bottom of the screen.
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: ColoredBox(color: d.surface),
-                    ),
-                ],
+                    if (showFiles)
+                      // Keeps the surface going to the bottom of the screen.
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: ColoredBox(color: d.surface),
+                      ),
+                  ],
+                ),
               ),
       );
     },

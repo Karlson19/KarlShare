@@ -135,57 +135,63 @@ class _ReadyState extends State<Ready> {
       bar: wallBar(context),
       toEdge: true,
       child: LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(edge, 8, edge, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Headline(title, width: box.maxWidth - edge * 2),
-                        const SizedBox(height: 8),
-                        Text(why, style: Type.body.copyWith(color: d.onField2)),
-                      ],
-                    ),
-                  ),
-                  Expanded(child: Leftover(child: _cloth(context, edge))),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: d.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        edge,
-                        12,
-                        edge,
-                        20 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        heightFactor: 1,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: context.isWide
-                                ? _column
-                                : double.infinity,
+        builder: (context, box) => UnderBars(
+          bottom: d.surface,
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(edge, 8, edge, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Headline(title, width: box.maxWidth - edge * 2),
+                          const SizedBox(height: 8),
+                          Text(
+                            why,
+                            style: Type.body.copyWith(color: d.onField2),
                           ),
-                          child: ListenableBuilder(
-                            listenable: _r,
-                            builder: (context, _) => _list(context),
+                        ],
+                      ),
+                    ),
+                    Expanded(child: Leftover(child: _cloth(context, edge))),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: d.surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          edge,
+                          12,
+                          edge,
+                          20 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: context.isWide
+                                  ? _column
+                                  : double.infinity,
+                            ),
+                            child: ListenableBuilder(
+                              listenable: _r,
+                              builder: (context, _) => _list(context),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

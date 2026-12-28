@@ -172,40 +172,32 @@ class _HomeState extends State<Home> {
         ),
       ),
     );
-    return Stack(
-      children: [
-        CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(child: page),
-            SliverToBoxAdapter(
-              child: Container(
-                constraints: BoxConstraints(minHeight: peek),
-                decoration: BoxDecoration(
-                  color: d.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
+    return UnderBars(
+      top: d.field,
+      bottom: d.surface,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: page),
+          SliverToBoxAdapter(
+            child: Container(
+              constraints: BoxConstraints(minHeight: peek),
+              decoration: BoxDecoration(
+                color: d.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
                 ),
-                padding: EdgeInsets.only(top: 8, bottom: safe.bottom + 12),
-                child: const Recent(),
               ),
+              padding: EdgeInsets.only(top: 8, bottom: safe.bottom + 12),
+              child: const Recent(),
             ),
-            // Keeps the surface going when the screen is taller than its rows.
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: ColoredBox(color: d.surface),
-            ),
-          ],
-        ),
-        // What scrolls up must not run into the clock.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: safe.top,
-          child: ColoredBox(color: d.field),
-        ),
-      ],
+          ),
+          // Keeps the surface going when the screen is taller than its rows.
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: ColoredBox(color: d.surface),
+          ),
+        ],
+      ),
     );
   }
 
