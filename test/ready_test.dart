@@ -214,7 +214,7 @@ void main() {
     await leave(tester);
   });
 
-  group('with the hotspot of the phone on, and so its Wi-Fi off,', () {
+  group('with the hotspot of the phone on, and its Wi-Fi off,', () {
     testWidgets('home does not ask for Wi-Fi, nor does Receive', (
       tester,
     ) async {

@@ -58,7 +58,8 @@ skipped when nothing is missing. *Turned down:* asking for everything at the fir
 start, because people say no to what they do not understand yet, and Android stops
 asking after the second no.
 
-**The phone's own hotspot counts as a network.** Its Wi-Fi switch is off then, and
+**The phone's own hotspot counts as a network.** Devices on it are reached already,
+so there is no Wi-Fi to make. On many phones the Wi-Fi switch is off meanwhile, and
 turning it on would end the hotspot. Android tells apps nothing about it, so the app
 looks for a network adapter with the names makers give to hotspots. If a maker uses
 another name, the app offers to turn Wi-Fi on, as it did before.
