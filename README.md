@@ -47,7 +47,7 @@ share.
 | | Builds | Engine tested | App tried by hand |
 |---|---|---|---|
 | Linux | yes | yes | yes, on a virtual screen |
-| Android | yes | by transfers to and from Linux | on an emulator, not yet on a phone |
+| Android | yes | by transfers to and from Linux | on an emulator and one Samsung phone |
 | Windows | not tried yet | not yet | no |
 | macOS | not tried yet | not yet | no |
 | iPhone, iPad | not tried yet | not yet | no |

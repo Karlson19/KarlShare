@@ -59,10 +59,24 @@ The same film went back from the phone to the laptop through Android's share men
 with the phone's screen off and forced into deep sleep from the first seconds on:
 820 s, 2.8 MB/s, the same SHA-256.
 
+## A real phone
+
+A Samsung Galaxy A36 with Android 17, and the Linux laptop connected to the phone's own
+hotspot, on 2.4 GHz. Release builds, one file of 200 MB. The phone's network without
+the app is one plain TCP connection, measured once just before.
+
+| | Without the app | KarlShare | SHA-256 |
+|---|---|---|---|
+| Laptop to phone | 2.9 MB/s | 4.1 MB/s, 48 s | the same |
+| Phone to laptop, through the share menu | 5.1 MB/s | 8.5 MB/s, 23 s | the same |
+
+The two found each other by themselves. While sending, the app took a quarter of one of
+the phone's processor cores and 218 MB of memory.
+
 ## Not measured
 
-- A real phone, and two real phones, over a router or over a phone's own hotspot.
-  How fast that is remains to be seen; the emulator's network says nothing about it.
+- Two real phones with each other, and any phone on 5 GHz Wi-Fi.
+- A real phone with its screen off or the app in the background.
 - iPhone, Mac and Windows, on any link.
 - Battery use.
 
