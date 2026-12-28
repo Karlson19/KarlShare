@@ -9,6 +9,7 @@ Versions 1 to 4 are not compatible and are refused with a clear message.
 | UDP 8987 | Finding devices |
 | TCP 8988 | Control link (TLS 1.3) |
 | TCP 8989 | Data streams (libsodium) |
+| TCP 8990 | A web page for devices without KarlShare (HTTP), only while it is open |
 
 If a TCP port is taken, a device picks a free one and says so in its beacon, its
 QR code and its handshake. All integers are big-endian.
@@ -196,3 +197,40 @@ shortened. The result can only be inside the save folder.
 Blocks are written into a hidden folder inside the save folder and the file is
 renamed into place when whole. A half-received file is never visible under its
 real name, and an existing file is never overwritten.
+
+## 8. Devices without KarlShare
+
+An iPhone, or anything else with a browser, can send and receive through a page.
+The page is served by the device that has KarlShare, and only while its screen with
+the code is open.
+
+**It is plain HTTP and it is not encrypted.** A browser accepts HTTPS only with a
+certificate from an authority, and none is given for an address like 192.168.1.20.
+With a certificate of our own, Safari shows a warning that people should not learn
+to click away. So whoever can listen in on that Wi-Fi can read what is sent this
+way. Both screens say so. On a Wi-Fi the phone makes itself, only those who scanned
+its code are on it.
+
+What it does protect is who gets in. Every address holds a long random word:
+
+| Address | What it is |
+|---|---|
+| `/<word>` | What the QR code holds. Gives the visitor a word of their own and sends them on |
+| `/` | For typing the address. Asks for the six digits shown beside the code |
+| `POST /digits` | Checks them. After eight wrong tries there are new digits and a wait of 30 s |
+| `/g/<own word>/` | The page |
+| `…/now` | What is offered and how far things are. Asked again and again while the page is open |
+| `…/file/<n>/<name>` | One file. Ranges work, so a browser can carry on |
+| `…/show/<n>`, `…/small/<n>` | A photo to look at, and its small picture |
+| `…/all/<name>` | All of them as one ZIP that is made while it is sent. `?n=3,5` for some |
+| `POST …/send` | The names and sizes of what the visitor wants to send |
+| `POST …/send/<id>/<n>?at=N` | One file, from byte N. `GET` says how much has arrived |
+| `POST …/stop/<id>`, `…/again/<id>`, `…/bye` | Stop, carry on, and leaving the page |
+
+- There are no cookies. Closing the screen makes every one of these words useless.
+- The `Host` of each request has to be an IP address. That stops a website from
+  reaching the page through the visitor's own browser under a name of its own.
+- The page loads nothing from anywhere else, and its content policy forbids it to.
+- Names of files that come in are treated as in section 7. A file that breaks off is
+  carried on from the last byte that was written.
+- What a browser says about itself ("iPhone") is only a label, never a permission.

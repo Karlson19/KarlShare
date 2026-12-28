@@ -27,3 +27,9 @@ motion. This file holds the measurements that repeat.
   is yellow.
 - **Every screen is drawn by tests** in both themes, at 375 and 1440 wide, and
   checked at 320 wide and with letters twice the size: `test/`.
+- **A code to scan** (`CodeWall`): the code hangs from the rod like a cloth, white in
+  both themes, so a camera can read it. The headline says what to do with it.
+- **The page in the browser** (`assets/web`): the same measurements in CSS. Buttons
+  side by side when both fit, else one under the other, never wider than 560
+  together. Tiles at least 100, gap 6, corner 12. Every control 44 or more. A
+  question before anything is thrown away.

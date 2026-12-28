@@ -113,6 +113,14 @@ computing when it hangs still. While files move, the loom redraws at most every
 40 ms, and only if at least a pixel has changed: drawing must never take power
 from sending. With reduced motion on, things appear without travelling.
 
+## The page an iPhone opens
+
+The same world in a browser: the cloth of the device that sends hangs from the rod,
+its name is the headline, and the files are on the sheet below. It weaves while files
+move. It takes light or dark from the iPhone. One main button at a time, and it says
+how many files it saves. What Safari does with a file is explained where it is
+needed, in the words that Apple's own buttons have.
+
 ## Words
 
 Plain and short. "Send", "Receive", "Accept", and the same word all the way

@@ -15,9 +15,11 @@ between you. No internet, no account, no cable.
   continues where it was. Blocks that arrived are not sent again.
 - **Nothing arrives without a yes.** The first time two devices meet, both show the
   same six digits. After that they recognise each other.
-- **Encrypted**, every byte, with keys that exist only on the two devices.
+- **Encrypted** between two KarlShares, every byte, with keys that exist only on the
+  two devices.
 - **"Received" means received.** Every block is checked on arrival, and the sender
   shows a file as sent only after the other side has said it is whole.
+- **An iPhone needs no app.** It scans a code and sends or saves in Safari.
 - **One protocol** for Android, iPhone, Windows, macOS and Linux.
 
 Every device has its own woven pattern, made from its key, so you can see who you
@@ -37,6 +39,23 @@ Ghana, and [DESIGN.md](DESIGN.md) says what was made of it.
 When one of them cannot be reached, because of a firewall for example, it is asked to
 connect from its side instead.
 
+## To and from an iPhone, without an app
+
+![The code on an Android phone, and what the iPhone shows: the photos offered, saving, and where they are](docs/images/iphone.webp)
+
+Choose files and tap **To an iPhone**, or **From an iPhone** under Receive. The iPhone
+points its camera at the code, and a page opens that your own device serves. It can
+save what you offer and send you anything back. Nothing goes over the internet, and
+several people can use the same code. It works for any device with a browser.
+
+With no Wi-Fi around, an Android phone makes one, and shows a code for joining it
+first.
+
+This way is **not encrypted**: a browser accepts no certificate for a device on your
+own Wi-Fi. Use it on a Wi-Fi you trust, or on the one the phone makes. Files that are
+sent from the iPhone need the page open and the screen on until they are done.
+[More on how it works](docs/PROTOCOL.md#8-devices-without-karlshare).
+
 ## Where it stands
 
 Version 2 is a rewrite of the engine and of the whole app. It cannot talk to
@@ -50,13 +69,14 @@ share.
 | Android | yes | by transfers to and from Linux | on an emulator and one Samsung phone |
 | Windows | not tried yet | not yet | no |
 | macOS | not tried yet | not yet | no |
-| iPhone, iPad | not tried yet | not yet | no |
+| iPhone, iPad (the app) | not tried yet | not yet | no |
+| iPhone (the page) | needs nothing | yes | in Safari's engine on Linux, not on an iPhone yet |
 
 The last three cannot be built on the Linux machine this was written on. The
 [Check workflow](.github/workflows/check.yml) builds them, and runs the engine's
 tests on Windows and macOS.
 
-Two limits come from Apple: an iPhone cannot make its own Wi-Fi for others, and it
+Two limits of the app come from Apple: an iPhone cannot make its own Wi-Fi for others, and it
 stops a transfer soon after you leave the app. The transfer continues when you come
 back.
 
@@ -86,7 +106,8 @@ debug key of your computer: fine for trying out, but it cannot update an app tha
 signed elsewhere.
 
 A firewall is usually no problem, because the other device can connect instead. If
-both have one, let in UDP 8987 and TCP 8988 and 8989.
+both have one, let in UDP 8987 and TCP 8988 and 8989. An iPhone cannot be asked to
+connect another way, so its page needs TCP 8990 to be let in.
 
 ## Try the engine without the app
 
@@ -101,6 +122,13 @@ dart run bin/ks.dart receive --to ~/Downloads
 ```sh
 cd packages/karlshare_engine
 dart run bin/ks.dart send 192.168.1.20 film.mkv
+```
+
+Or open the page for a browser, with the files to offer:
+
+```sh
+cd packages/karlshare_engine
+dart run bin/ks.dart web film.mkv
 ```
 
 ## Test it
@@ -127,6 +155,7 @@ computer, into `build/screens`.
 | `lib/core` | What the app knows, and the words it uses |
 | `lib/design` | The cloth, the mark, colours and type |
 | `lib/screens` | The screens |
+| `assets/web` | The page an iPhone opens |
 | `android/…/karlshare` | What only Android can do: hotspot, background, file access |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | What travels between two devices |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | What was chosen, and what was turned down |

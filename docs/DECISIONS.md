@@ -115,3 +115,33 @@ without extra bookkeeping. The App Store would need that work first.
 
 **Kotlin, Gradle and the Android plugin were moved to current versions**, because
 current versions of the plugins the app uses ask for them.
+
+## iPhones and everything else without KarlShare
+
+**A page in the browser, from the phone itself.** Between Android and iPhone the
+problem is the app that one of the two does not have. The device with KarlShare
+serves a small page on the Wi-Fi, the other scans a code with its camera, and that is
+all. It works with no internet. *Turned down:* waiting for the iPhone app, which
+needs a Mac, a paid account and Apple's approval, and still leaves the person who has
+not installed it. *Turned down:* a website in the middle, because files would go over
+the internet, or the page would at least need it to open.
+
+**Plain HTTP, and both screens say so.** See section 8 of the protocol. The
+alternative was a certificate warning in Safari on the first screen a new person
+sees. Between two KarlShares nothing changed: that stays encrypted.
+
+**Reading the code is the yes.** Between two KarlShares a person confirms six digits
+once. Here the code is on the screen of the one who opened the page a moment ago, so
+whoever can scan it was shown it. Closing the screen ends it for everyone.
+
+**Several people, one code.** Each visitor gets a word of their own and is a line of
+their own on the screen, so one person can give the same photos to a whole family.
+
+**One ZIP for many files.** Safari saves one file for each tap. The page explains how
+to get the photos from the ZIP into Photos, and opens that help by itself. A single
+photo needs none of it: hold it, then Save to Photos.
+
+**The page has no framework and no build step.** It is one HTML file, one style sheet
+and two scripts, together 75 KB without the typeface. It has to load at once
+from a phone. The cloth is drawn by a second version of the same code in JavaScript,
+and a test holds the two against each other.
