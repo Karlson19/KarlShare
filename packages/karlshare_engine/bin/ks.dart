@@ -156,8 +156,11 @@ class _Cli {
       'png': 'image/png',
     };
     return {
-      for (final f in Directory(folder).listSync().whereType<File>())
-        f.uri.pathSegments.last: PageFile(
+      for (final f in [
+        ...Directory(folder).listSync().whereType<File>(),
+        File('$folder/../fonts/Onest.ttf'),
+      ])
+        f.uri.pathSegments.last.replaceFirst('Onest', 'onest'): PageFile(
           types[f.path.split('.').last] ?? 'application/octet-stream',
           f.readAsBytesSync(),
         ),

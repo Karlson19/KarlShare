@@ -304,6 +304,28 @@ void main() {
       expect(d.transfers.values.single.doneFiles, 4);
     });
 
+    test('the zip leaves out what they have already', () async {
+      final (d, b) = await open([
+        file('a.txt', noise(9)),
+        file('b.txt', noise(8)),
+        file('c.txt', noise(7)),
+      ]);
+      final files = (await b.enter())['files']! as List;
+      final [_, second, third] = [for (final f in files) (f as List)[0]];
+      final a = await b.ask('GET', '${b.base}all/x.zip?n=$second,$third,99');
+      final names = latin1.decode(a.bytes);
+      expect(names, isNot(contains('a.txt')));
+      expect(names, allOf(contains('b.txt'), contains('c.txt')));
+      await d.until(
+        () => d.transfers.values.single.state == TransferState.completed,
+      );
+      expect(d.transfers.values.single.doneFiles, 2);
+      for (final none in ['', '99', 'x']) {
+        final a = await b.ask('GET', '${b.base}all/x.zip?n=$none');
+        expect(a.status, 410, reason: none);
+      }
+    });
+
     test('files can be added while the page is open', () async {
       final one = file('1.txt', [1]), two = file('2.txt', [2]);
       final (d, b) = await open([one]);
@@ -393,6 +415,23 @@ void main() {
         expect(File(f.savedAs!).resolveSymbolicLinksSync(), startsWith(root));
       }
       expect(File('${temp.path}/evil.txt').existsSync(), false);
+    });
+
+    test('one the browser cannot read is left out, the rest arrives', () async {
+      final (d, b) = await open([]);
+      await b.enter();
+      final id = await b.begin([('gone.jpg', 50), ('here.jpg', 5)]);
+      await b.send(id, 0, noise(20));
+      final a = await b.ask('POST', '${b.base}send/$id/0?skip=1');
+      expect(a.json['left'], isNotNull);
+      await b.send(id, 1, noise(5));
+      await d.until(() => d.transfers[id]!.state == TransferState.completed);
+      expect(d.transfers[id]!.skippedFiles, 1);
+      expect(d.files[id]![0]!.problem, Problem.sourceMissing);
+      await d.until(() => left(d).length == 1);
+      // What has arrived is not taken back.
+      await b.ask('POST', '${b.base}send/$id/1?skip=1');
+      expect(File('${d.inbox.path}/here.jpg').readAsBytesSync(), noise(5));
     });
 
     test('more than was said is not taken', () async {

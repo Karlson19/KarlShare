@@ -92,7 +92,7 @@ class WebDoor {
 
   Future<void> offer(OpenDoor c) async {
     _leaving = false;
-    if (c.addresses.isNotEmpty) _first = c.addresses;
+    _first = c.addresses;
     final turn = ++_offers;
     _reading++;
     changed();
@@ -435,7 +435,12 @@ class WebDoor {
   // ---- all of it in one file -----------------------------------------------
 
   Future<void> _giveAll(HttpRequest r, Guest g) async {
-    final all = _offered;
+    // `n=3,5` leaves out what they have already.
+    final only = r.uri.queryParameters['n']?.split(',').toSet();
+    final all = [
+      for (final o in _offered)
+        if (only == null || only.contains('${o.number}')) o,
+    ];
     if (all.isEmpty) throw const _Refused(HttpStatus.gone);
     final used = <String>{};
     final layout = ZipLayout([

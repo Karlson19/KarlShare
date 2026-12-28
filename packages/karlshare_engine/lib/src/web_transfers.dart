@@ -325,6 +325,13 @@ class WebIncoming extends WebTransfer {
     if (r.method != 'POST') return {'status': HttpStatus.methodNotAllowed};
     final turn = ++part.turn;
     await part.writing;
+    if (r.uri.queryParameters.containsKey('skip') &&
+        isOpen &&
+        !filed.contains(f)) {
+      // It was chosen, but the browser cannot read it after all.
+      _leaveOut(f, Problem.sourceMissing);
+      return _stands(f, part);
+    }
     final from = int.tryParse(r.uri.queryParameters['at'] ?? '');
     if (!isOpen ||
         state == TransferState.failed ||
