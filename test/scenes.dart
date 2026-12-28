@@ -205,16 +205,29 @@ List<Past> past() => [
 
 final link = 'karlshare://join?${'d' * 120}';
 
+/// What the picture in the README offers to an iPhone.
+const _christmas = [
+  ('IMG_20261224_181022.jpg', 48770),
+  ('IMG_20261224_181122.jpg', 57210),
+  ('IMG_20261224_181222.jpg', 48120),
+  ('IMG_20261224_181322.jpg', 52480),
+  ('IMG_20261224_181422.jpg', 50960),
+  ('IMG_20261224_181522.jpg', 55340),
+  ('IMG_20261224_181622.jpg', 49020),
+  ('Family dinner.mp4', 9820000),
+  ('Admission letter.pdf', 3400000),
+];
+
 /// The page for devices without KarlShare, open for [guests].
 DoorPage door(
   Ks ks, {
-  int files = 7,
+  int files = 9,
   List<GuestView> guests = const [],
   List<String> addresses = const ['192.168.1.20:8990'],
   int missing = 0,
 }) {
   final items = [
-    for (final f in _files.take(files))
+    for (final f in _christmas.take(files))
       SourceItem(location: '/${f.$1}', name: f.$1, size: f.$2),
   ];
   ks.onEvent(

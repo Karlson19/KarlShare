@@ -94,6 +94,7 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
             if (g.here) g,
         ];
         final joining = hosted != null && !_joined && here.isEmpty;
+        final offline = !making && door != null && door.addresses.isEmpty;
         final (title, lead) = _words(door, here, joining: joining);
         return CodeWall(
           title: title,
@@ -105,11 +106,13 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
               : door?.link,
           making: making
               ? 'Making a Wi-Fi'
-              : door != null && door.addresses.isEmpty
-              ? 'No network yet'
+              : offline
+              ? null
               : 'Making the code',
           below: joining
               ? _joining(context, hosted)
+              : offline
+              ? _offline()
               : _open(context, door, here),
         );
       },
@@ -171,6 +174,14 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
     ),
     const SizedBox(height: 6),
     WifiWords(ssid: hosted.ssid!, password: hosted.password!),
+  ];
+
+  /// Nothing else on this screen works before there is a network.
+  List<Widget> _offline() => [
+    if (problem case final problem?)
+      WifiTrouble(problem, onRetry: makeWifi)
+    else
+      ...makeInstead('Makes a Wi-Fi that the iPhone joins.', main: true),
   ];
 
   List<Widget> _open(

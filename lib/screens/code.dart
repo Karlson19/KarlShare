@@ -26,8 +26,8 @@ class CodeWall extends StatelessWidget {
   /// What the code says, once it is known.
   final String? code;
 
-  /// Said where the code will be, until then.
-  final String making;
+  /// Said where the code will be, until then. Null when none is on its way.
+  final String? making;
   final List<Widget> below;
 
   @override
@@ -59,7 +59,7 @@ class CodeWall extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(width: 460, child: _code()),
+                      SizedBox(width: 460, child: _code(d)),
                       const SizedBox(width: 72),
                       Expanded(
                         child: Column(
@@ -95,7 +95,7 @@ class CodeWall extends StatelessWidget {
           const Rod(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: _code(),
+            child: _code(d),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -107,20 +107,26 @@ class CodeWall extends StatelessWidget {
   }
 
   /// Flat, dark on white, with room around it: a camera has to read it.
-  Widget _code() => AspectRatio(
+  Widget _code(Dyes d) => AspectRatio(
     aspectRatio: 1,
     child: ColoredBox(
-      color: Colors.white,
+      color: code == null && making == null ? d.fieldRaised : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(22),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
           child: code == null
               ? Center(
-                  child: Text(
-                    making,
-                    style: Type.support.copyWith(color: Dyes.onThread),
-                  ),
+                  child: making == null
+                      ? Icon(
+                          Icons.wifi_off_rounded,
+                          size: 64,
+                          color: d.onField2,
+                        )
+                      : Text(
+                          making!,
+                          style: Type.support.copyWith(color: Dyes.onThread),
+                        ),
                 )
               : QrImageView(
                   key: ValueKey(code),
@@ -181,7 +187,7 @@ mixin MakesWifi<T extends StatefulWidget> on State<T> {
   }
 
   /// The way out of a network that does not work for this.
-  List<Widget> makeInstead(String why) {
+  List<Widget> makeInstead(String why, {bool main = false}) {
     final support = Type.support.copyWith(color: context.dyes.onField2);
     final (:wifi, :hotspot, location: _, connected: _) = ks.wifi.value;
     if (!Ks.isAndroid || problem != null) return const [];
@@ -198,7 +204,7 @@ mixin MakesWifi<T extends StatefulWidget> on State<T> {
       const SizedBox(height: 16),
       KsButton(
         hotspot ? 'Make a separate Wi-Fi' : 'Connect without a router',
-        kind: Kind.tone,
+        kind: main ? Kind.main : Kind.tone,
         icon: Icons.wifi_tethering_rounded,
         onWall: true,
         onPressed: making ? null : askAndMake,
