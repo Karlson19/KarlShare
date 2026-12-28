@@ -308,6 +308,19 @@ class Sending {
   }
 }
 
+/** Asks before throwing away what has come so far. */
+function sure(s) {
+  const d = $('sure');
+  d.returnValue = '';
+  d.onclose = () => {
+    if (d.returnValue === 'stop') s.stop(true);
+    draw();
+  };
+  d.about = s;
+  if (s.sum > 0 && s.state !== 'starting') d.showModal();
+  else { s.stop(true); draw(); }
+}
+
 let sendingNow = false;
 
 async function send(list) {
@@ -433,7 +446,7 @@ function scene() {
       done: s.sum, total: s.total, pace: s.pace,
       note: 'Keep this page open and the screen on until it is done.'
         + (waiting ? ` ${count(waiting, 'more lot')} after this.` : ''),
-      actions: [act('Stop', () => { s.stop(true); draw(); })],
+      actions: [act('Stop', () => sure(s))],
     };
     switch (s.state) {
       case 'starting':
@@ -451,7 +464,7 @@ function scene() {
         return { ...weaving, ...trouble(s.why, from, size), pace: null,
           resting: true, note: '',
           actions: [act('Try again', () => { s.again(); draw(); }, { main: true }),
-            act('Stop', () => { s.stop(true); draw(); })] };
+            act('Stop', () => sure(s))] };
       case 'refused':
         return { ...trouble(s.why, from, size),
           actions: [act('Choose again', choose, { main: true }), back(s)] };
@@ -590,7 +603,9 @@ function want(numbers) {
 let ready = false;
 
 function draw() {
-  const v = scene();
+  const v = scene(), first = !ready;
+  ready = true;
+  $('page').hidden = false; // Nothing can be measured before.
   headline(v.title);
   text($('lead'), v.lead ?? '');
   text($('note'), v.note ?? '');
@@ -620,11 +635,8 @@ function draw() {
   document.title = weaving ? `${$('percent').textContent}, ${v.title}`
     : now.from ? `${now.from}, KarlShare` : 'KarlShare';
   drawLists();
-  if (!ready) {
-    ready = true;
-    $('page').hidden = false;
-    hanging.fit(true);
-  }
+  if (first) hanging.fit(true);
+  if ($('sure').open && $('sure').about.over) $('sure').close();
 }
 
 /** How to get from Files into Photos. Only Apple keeps the two apart. */
@@ -867,12 +879,12 @@ addEventListener('resize', soon);
 // ---- typing the digits -----------------------------------------------------
 
 function askDigits() {
+  $('page').hidden = false;
   $('digits').hidden = false;
   headline('Type the six digits');
   text($('lead'), 'They are under the code on the other device.');
   $('sheet').hidden = $('stage').hidden = true;
   document.title = 'KarlShare';
-  $('page').hidden = false;
   const field = $('digits-in'), no = $('digits-no');
   if (!touch) field.focus();
   field.oninput = () => { no.textContent = ''; field.removeAttribute('aria-invalid'); };
@@ -918,7 +930,10 @@ async function go() {
   for (;;) {
     await look();
     draw();
-    if (closed) { for (const s of sends) s.stop(false); return draw(); }
+    if (closed) {
+      for (const s of sends) s.stop(false);
+      return draw();
+    }
     const pause = now.taking === 'active' ? 400 : 1000;
     await Promise.race([wait(pause), new Promise((r) => { hurried = r; })]);
   }

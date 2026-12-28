@@ -26,8 +26,10 @@
       <canvas class="loom" id="loom" hidden></canvas>
     </div>
     <div class="words">
-      <h1 id="title" tabindex="-1"></h1>
-      <p class="lead" id="lead"></p>
+      <div aria-live="polite">
+        <h1 id="title" tabindex="-1"></h1>
+        <p class="lead" id="lead"></p>
+      </div>
       <div class="numbers" id="numbers" hidden>
         <strong id="percent"></strong>
         <span><b id="speed"></b><span id="left"></span><span id="part"></span></span>
@@ -87,6 +89,15 @@
     <p id="viewer-how"></p>
     <button class="icon" id="viewer-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
+</dialog>
+
+<dialog id="sure" aria-labelledby="sure-title">
+  <h2 id="sure-title">Stop sending?</h2>
+  <p>What has arrived whole is kept. The one in the middle is thrown away and would start again.</p>
+  <form method="dialog" class="actions">
+    <button class="button main" value="stop">Stop</button>
+    <button class="button" value="" autofocus>Keep going</button>
+  </form>
 </dialog>
 
 <input id="picker" type="file" multiple hidden aria-hidden="true" tabindex="-1">

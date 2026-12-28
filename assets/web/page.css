@@ -135,7 +135,7 @@ h1.title { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.012em; }
 
 /* ---- buttons ---- */
 
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.actions { max-width: 560px; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .actions:empty { display: none; }
 .button {
   flex: 1 1 auto;
@@ -205,6 +205,7 @@ form .button { width: 100%; }
 h2 { font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -.012em; }
 .hint, .more { margin-top: 4px; font-size: .9375rem; line-height: 1.4; color: var(--ink2); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; margin-top: 14px; }
+.tiles li { aspect-ratio: 1; content-visibility: auto; } /* Hundreds of them are fine. */
 .tile {
   position: relative;
   display: block;
@@ -316,7 +317,7 @@ footer p { max-width: 44em; text-wrap: pretty; }
 
 /* ---- one photo at a time ---- */
 
-dialog {
+#viewer {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -328,12 +329,24 @@ dialog {
   color: #f0f2fb;
   overscroll-behavior: contain;
 }
-dialog[open] { display: flex; flex-direction: column; }
-dialog::backdrop { background: #080c24; }
+#viewer[open] { display: flex; flex-direction: column; }
+#viewer::backdrop { background: #080c24; }
+#sure {
+  width: min(420px, calc(100vw - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--sunk);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--ink);
+}
+#sure p { margin-top: 8px; color: var(--ink2); }
+#sure .button:not(.main) { background: var(--sunk); color: var(--ink); }
+#sure::backdrop { background: rgb(8 12 36 / .6); }
 .viewer-bar, .viewer-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .viewer-bar p { flex: 1; min-width: 0; padding-left: 8px; font-size: .9375rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer-foot p { flex: 1; min-height: 2.8em; display: grid; place-content: center; text-align: center; font-size: .9375rem; line-height: 1.4; text-wrap: balance; }
-.viewer-foot a { color: inherit; font-weight: 600; }
+.viewer-foot a { min-height: 44px; padding: 0 12px; display: grid; place-content: center; color: inherit; font-weight: 600; }
 .viewer-photo { flex: 1; min-height: 0; display: grid; place-items: center; }
 .viewer-photo img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; object-fit: contain; min-width: 0; min-height: 0; }
 .viewer-photo p { grid-area: 1 / 1; padding: 0 32px; text-align: center; color: #b0b8e0; }
@@ -350,7 +363,7 @@ dialog::backdrop { background: #080c24; }
 }
 .icon:active { transform: scale(.97); }
 .icon:disabled { opacity: .35; cursor: default; }
-dialog :focus-visible { outline-color: #f0f2fb; }
+#viewer :focus-visible { outline-color: #f0f2fb; }
 
 /* ---- a wide screen: the cloth on one side, the files on the other ---- */
 
