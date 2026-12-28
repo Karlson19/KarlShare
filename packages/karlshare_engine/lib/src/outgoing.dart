@@ -11,6 +11,7 @@ import 'identity.dart';
 import 'link.dart';
 import 'model.dart';
 import 'posix.dart';
+import 'sources.dart';
 import 'transfer.dart';
 import 'workers.dart';
 
@@ -83,65 +84,12 @@ class Outgoing extends Transfer {
   }
 
   Future<void> _readSources() async {
-    final entries = <FileEntry>[];
-    final sources = <SourceItem>[];
-    dropped.clear();
-    Future<void> add(String path, String name, {bool picked = false}) async {
-      final s = await FileStat.stat(path);
-      if (s.type != FileSystemEntityType.file) {
-        if (!picked) return;
-        // Someone chose this one, so say that it did not go.
-        dropped[entries.length] = Problem.sourceMissing;
-        entries.add(FileEntry(name, 0, 0));
-        sources.add(SourceItem(location: path, name: name, size: 0));
-        return;
-      }
-      final modified = s.modified.millisecondsSinceEpoch;
-      entries.add(FileEntry(name, s.size, modified));
-      sources.add(
-        SourceItem(
-          location: path,
-          name: name,
-          size: s.size,
-          modified: modified,
-        ),
-      );
-    }
-
-    for (final item in _wanted) {
-      if (item.isUri) {
-        final known = item.size >= 0;
-        if (!known) dropped[entries.length] = Problem.sourceMissing;
-        entries.add(FileEntry(item.name, known ? item.size : 0, item.modified));
-        sources.add(item);
-      } else if (FileSystemEntity.isDirectorySync(item.location)) {
-        final root = Directory(item.location);
-        try {
-          await for (final f
-              in root
-                  .list(recursive: true, followLinks: false)
-                  .handleError(
-                    (Object _) {}, // A folder we may not open: skip it.
-                    test: (e) => e is FileSystemException,
-                  )) {
-            if (f is! File) continue;
-            final inside = f.path
-                .substring(root.path.length)
-                .replaceAll(Platform.pathSeparator, '/');
-            await add(
-              f.path,
-              '${item.name}${inside.startsWith('/') ? '' : '/'}$inside',
-            );
-          }
-        } on FileSystemException {
-          // The folder went away; what was found still goes.
-        }
-      } else {
-        await add(item.location, item.name, picked: true);
-      }
-    }
-    _sources = sources;
-    setFiles(entries);
+    final read = await Sources.read(_wanted);
+    dropped
+      ..clear()
+      ..addAll(read.missing);
+    _sources = read.items;
+    setFiles(read.entries);
   }
 
   // ---- surviving a restart -------------------------------------------------

@@ -53,6 +53,7 @@ class Device {
   final Map<String, List<TransferState>> history = {};
   List<PeerView> peers = [];
   String? invite;
+  DoorView? door;
   final List<ConnectResult> connects = [];
   final _changes = StreamController<void>.broadcast(sync: true);
 
@@ -82,6 +83,7 @@ class Device {
         workers: 2,
         controlPort: 0,
         dataPort: 0,
+        webPort: 0,
         advertisedDataPort: data?.port,
       ),
       d._on,
@@ -101,6 +103,8 @@ class Device {
         invite = e.link;
       case ConnectResult():
         connects.add(e);
+      case DoorChanged():
+        door = e.door;
       case TransferChanged():
         final before = transfers[e.view.id]?.state;
         transfers[e.view.id] = e.view;

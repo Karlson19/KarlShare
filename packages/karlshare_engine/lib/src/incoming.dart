@@ -10,6 +10,7 @@ import 'journal.dart';
 import 'link.dart';
 import 'model.dart';
 import 'paths.dart';
+import 'place.dart';
 import 'transfer.dart';
 import 'workers.dart';
 
@@ -140,7 +141,7 @@ class Incoming extends Transfer {
     engine.pair(link, always: always ? true : null);
     link.settled = true;
     final folder = engine.saveFolder;
-    final free = await _room(folder, totalBytes);
+    final free = await roomFor(folder, totalBytes);
     if (state != TransferState.asking || epoch != _epoch) return;
     if (free != null) return _cannotStart(free.$1, free.$2);
     final record = IncomingRecord(
@@ -168,20 +169,6 @@ class Incoming extends Transfer {
   void _cannotStart(Problem why, String detail) =>
       setState(TransferState.asking, why, detail);
 
-  /// Null when [needed] more bytes fit in [folder].
-  static Future<(Problem, String)?> _room(String folder, int needed) async {
-    try {
-      Directory(folder).createSync(recursive: true);
-    } on FileSystemException catch (e) {
-      final p = problemOf(e);
-      return (p == Problem.sourceMissing ? Problem.noPermission : p, '$e');
-    }
-    final free = await freeSpace(folder);
-    // Leaves a little, because a completely full disk breaks other things.
-    if (free == null || needed + (16 << 20) <= free) return null;
-    return (Problem.storageFull, '$needed/$free');
-  }
-
   void decline() {
     if (_accepted || state.isFinal) return;
     link?.send({'t': 'decline', 'id': id});
@@ -201,7 +188,7 @@ class Incoming extends Transfer {
       blocks = checked;
       _unverified = false;
     }
-    final room = await _room(record.folder, totalBytes - blocks.heldBytes);
+    final room = await roomFor(record.folder, totalBytes - blocks.heldBytes);
     if (attempt != _attempt || link.closed || state.isFinal) return;
     if (room != null) return halt(room.$1, room.$2);
     try {
@@ -322,7 +309,12 @@ class Incoming extends Transfer {
     if (attempt != _attempt || state.isFinal) return;
     final String path;
     try {
-      path = _place(record, f, entry);
+      path = placeFile(
+        record.folder,
+        record.names[f],
+        entry,
+        '${record.partFolder}/$f',
+      );
     } on FileSystemException catch (e) {
       if (e.osError?.errorCode == 2 && !Platform.isWindows) {
         // Someone emptied our folder: get this file again.
@@ -338,39 +330,6 @@ class Incoming extends Transfer {
     fileChanged(f, savedAs: path);
     _replySoon();
     _checkDone();
-  }
-
-  String _place(IncomingRecord record, int f, FileEntry entry) {
-    final name = putFree(
-      record.names[f],
-      (n) =>
-          FileSystemEntity.typeSync(
-            '${record.folder}/$n',
-            followLinks: false,
-          ) !=
-          FileSystemEntityType.notFound,
-      (n) {
-        final file = File('${record.folder}/$n');
-        if (n.contains('/')) file.parent.createSync(recursive: true);
-        if (entry.size == 0) {
-          file.createSync(exclusive: true);
-        } else {
-          File('${record.partFolder}/$f').renameSync(file.path);
-        }
-      },
-    );
-    final path = '${record.folder}/$name';
-    if (entry.modified > 0) {
-      try {
-        File(path).setLastModifiedSync(
-          DateTime.fromMillisecondsSinceEpoch(entry.modified),
-        );
-      } on Object {
-        // Some storage refuses, and a date can be out of range. The content
-        // is what matters.
-      }
-    }
-    return path;
   }
 
   void _drop(int f, Problem why, {bool tell = true}) {

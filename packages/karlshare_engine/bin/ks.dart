@@ -9,6 +9,7 @@ KarlShare on the command line. The same engine as the app, without the screens.
   ks receive [options]                 wait for files
   ks send <where> <file or folder>...  send files
   ks nearby [options]                  list devices for 6 seconds
+  ks web [file or folder]...           open the page for phones without KarlShare
 
 <where> is an address (192.168.1.20 or 192.168.1.20:8988), a karlshare:// link
 from a QR code, or the start of a nearby device's id.
@@ -21,6 +22,7 @@ from a QR code, or the start of a nearby device's id.
   --yes               accept everything and trust the six digits unseen.
                       For tests on your own network only.
   --once              leave after one transfer
+  --page <folder>     the files of the page     (default: this repository's)
   --chacha            pretend this processor has no AES
 ''';
 
@@ -40,7 +42,7 @@ Future<void> main(List<String> args) async {
   }
   final command = words.firstOrNull;
   if (options.containsKey('--help') ||
-      !{'receive', 'send', 'nearby'}.contains(command) ||
+      !{'receive', 'send', 'nearby', 'web'}.contains(command) ||
       (command == 'send' && words.length < 3)) {
     stdout.write(_usage);
     exit(command == null ? 0 : 64);
@@ -101,6 +103,8 @@ class _Cli {
           ..send(const CreateInvite());
       case 'send':
         await _send();
+      case 'web':
+        host.send(OpenDoor(items: _items(words), page: _page()));
     }
     final code = await _exit.future;
     await host.stop();
@@ -127,17 +131,37 @@ class _Cli {
       }
       target = ToPeer(found.id);
     }
-    host.send(
-      Send(newTransferId(), target, [
-        for (final w in words.skip(1))
-          SourceItem(
-            location: FileSystemEntity.isDirectorySync(w)
-                ? Directory(w).absolute.path
-                : File(w).absolute.path,
-            name: w.split('/').lastWhere((p) => p.isNotEmpty),
-          ),
-      ]),
-    );
+    host.send(Send(newTransferId(), target, _items(words.skip(1))));
+  }
+
+  List<SourceItem> _items(Iterable<String> words) => [
+    for (final w in words)
+      SourceItem(
+        location: FileSystemEntity.isDirectorySync(w)
+            ? Directory(w).absolute.path
+            : File(w).absolute.path,
+        name: w.split('/').lastWhere((p) => p.isNotEmpty),
+      ),
+  ];
+
+  Map<String, PageFile> _page() {
+    final folder =
+        options['--page'] ??
+        Platform.script.resolve('../../../assets/web').toFilePath();
+    const types = {
+      'html': 'text/html; charset=utf-8',
+      'css': 'text/css; charset=utf-8',
+      'js': 'text/javascript; charset=utf-8',
+      'ttf': 'font/ttf',
+      'png': 'image/png',
+    };
+    return {
+      for (final f in Directory(folder).listSync().whereType<File>())
+        f.uri.pathSegments.last: PageFile(
+          types[f.path.split('.').last] ?? 'application/octet-stream',
+          f.readAsBytesSync(),
+        ),
+    };
   }
 
   void _onEvent(EngineEvent e) {
@@ -153,6 +177,18 @@ class _Cli {
         _peers = e.peers;
       case TransferChanged():
         _onTransfer(e.view);
+      case DoorChanged():
+        final d = e.door;
+        if (d == null) return print('page closed');
+        print(
+          'page ${d.link}  digits ${d.digits}  ${d.fileCount} files  '
+          '${d.guests.where((g) => g.here).map((g) => g.name).join(', ')}',
+        );
+      case WantPicture():
+        // The command line cannot draw: small pictures as they are.
+        final f = File(e.item.location);
+        final small = f.lengthSync() < 3 << 20 && !e.item.name.endsWith('mp4');
+        host.send(PictureReady(e.request, small ? f.readAsBytesSync() : null));
       case EngineFault():
         stderr.writeln('fault: ${e.detail}');
       default:

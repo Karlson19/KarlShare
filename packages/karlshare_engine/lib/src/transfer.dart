@@ -43,6 +43,7 @@ abstract class Transfer {
   TransferState get state => _state;
   Link? get link => engine.linkTo(peerId);
   String? get folder => null;
+  bool get viaBrowser => false;
 
   /// True once both people have agreed, so a new link may simply carry on.
   bool get agreed;
@@ -273,6 +274,7 @@ abstract class Transfer {
       detail: detail,
       folder: folder,
       picture: blocks.picture(),
+      viaBrowser: viaBrowser,
     );
   }
 

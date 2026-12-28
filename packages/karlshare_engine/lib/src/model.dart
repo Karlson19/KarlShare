@@ -243,6 +243,7 @@ class TransferView {
     this.detail,
     this.folder,
     this.picture,
+    this.viaBrowser = false,
   });
 
   final String id;
@@ -280,6 +281,9 @@ class TransferView {
   /// Which parts have arrived: [pictureCells] equal slices of the whole
   /// transfer, each 0 to 255. The same on both devices.
   final Uint8List? picture;
+
+  /// The other side has no KarlShare: it uses the page of [OpenDoor].
+  final bool viaBrowser;
 
   double get progress => totalBytes == 0
       ? (state == TransferState.completed ? 1 : 0)
@@ -359,10 +363,88 @@ class FilesSaved extends EngineEvent {
   final List<String> paths;
 }
 
+/// The web page for devices without KarlShare opened, changed or closed.
+class DoorChanged extends EngineEvent {
+  const DoorChanged(this.door);
+
+  /// Null when it is closed.
+  final DoorView? door;
+}
+
+/// The engine would like a small picture of [item] for that page.
+class WantPicture extends EngineEvent {
+  const WantPicture(this.request, this.item);
+  final int request;
+  final SourceItem item;
+}
+
 class EngineFault extends EngineEvent {
   const EngineFault(this.problem, this.detail);
   final Problem problem;
   final String detail;
+}
+
+/// A page on this device's own web server, for phones without KarlShare.
+class DoorView {
+  const DoorView({
+    required this.addresses,
+    required this.secret,
+    required this.digits,
+    required this.guests,
+    required this.fileCount,
+    required this.totalBytes,
+    this.missing = 0,
+    this.reading = false,
+  });
+
+  /// `192.168.1.20:8990`, the most useful first. Empty without a network.
+  final List<String> addresses;
+
+  /// Knowing this is being invited. It is in the code and nowhere else.
+  final String secret;
+
+  /// For those who type the address instead of scanning the code.
+  final String digits;
+  final List<GuestView> guests;
+
+  /// What is offered on the page.
+  final int fileCount;
+  final int totalBytes;
+
+  /// Picked by name, but no longer there.
+  final int missing;
+
+  /// Folders are still being opened up.
+  final bool reading;
+
+  /// The text of the QR code.
+  String? get link =>
+      addresses.isEmpty ? null : 'http://${addresses.first}/$secret';
+}
+
+/// A browser that opened the page.
+class GuestView {
+  const GuestView({
+    required this.id,
+    required this.name,
+    required this.os,
+    required this.here,
+  });
+
+  /// The [TransferView.peerId] of everything it sends and takes.
+  final String id;
+  final String name;
+  final String os;
+
+  /// Its page is open now.
+  final bool here;
+}
+
+/// One of the files that make up the page.
+class PageFile {
+  const PageFile(this.type, this.bytes);
+  final String type;
+  final Uint8List bytes;
 }
 
 // ---- app → engine ----------------------------------------------------------
@@ -502,6 +584,36 @@ class UriOpened extends EngineCommand {
   final int request;
   final int? fd;
   final Problem? problem;
+}
+
+/// Opens the web page for devices without KarlShare, or changes what it offers.
+class OpenDoor extends EngineCommand {
+  const OpenDoor({
+    this.items = const [],
+    this.page = const {},
+    this.addresses = const [],
+  });
+
+  /// Everything on offer from now on.
+  final List<SourceItem> items;
+
+  /// `index.html` and what it asks for. Only needed the first time.
+  final Map<String, PageFile> page;
+
+  /// Addresses to list first, such as this phone's address on its own hotspot.
+  final List<String> addresses;
+}
+
+/// Closes it once nothing is moving through it any more.
+class CloseDoor extends EngineCommand {
+  const CloseDoor();
+}
+
+/// The answer to [WantPicture]: a PNG or JPEG, or null.
+class PictureReady extends EngineCommand {
+  const PictureReady(this.request, this.bytes);
+  final int request;
+  final Uint8List? bytes;
 }
 
 /// The network changed: look again straight away.

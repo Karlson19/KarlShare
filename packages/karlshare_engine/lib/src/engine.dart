@@ -14,6 +14,8 @@ import 'model.dart';
 import 'outgoing.dart';
 import 'session.dart';
 import 'transfer.dart';
+import 'web.dart';
+import 'web_transfers.dart';
 import 'workers.dart';
 
 class EngineConfig {
@@ -28,6 +30,7 @@ class EngineConfig {
     this.controlPort = 8988,
     this.dataPort = 8989,
     this.beaconPort = 8987,
+    this.webPort = 8990,
     this.advertisedDataPort,
     this.advertisedControlPort,
     this.preferChaCha = false,
@@ -44,6 +47,9 @@ class EngineConfig {
   final int controlPort;
   final int dataPort;
   final int beaconPort;
+
+  /// Where the page for devices without KarlShare is, while it is open.
+  final int webPort;
 
   /// For tests that put something between two devices.
   final int? advertisedDataPort;
@@ -85,6 +91,7 @@ class Engine {
   bool _stopped = false;
 
   String get id => _identity.id;
+  String get deviceName => _self.name;
 
   /// Where data really arrives, whatever others are told.
   int get boundDataPort => _pool.dataPort;
@@ -116,6 +123,7 @@ class Engine {
     );
     _server.listen(_onSocket, onError: (Object _) {});
     _restore();
+    clearParts(saveFolder);
     _addresses = await ownAddresses();
     if (config.discover) {
       _discovery = Discovery(
@@ -177,6 +185,8 @@ class Engine {
     if (_stopped) return;
     _stopped = true;
     _ticker?.cancel();
+    await _door?.stop();
+    await _lastDoor?.shut();
     _wake();
     _discovery?.stop();
     await _server.close();
@@ -266,6 +276,7 @@ class Engine {
       _announceReady();
       _wake();
       if (_invite != null) _publishInvite();
+      _door?.changed();
     }
     _peersChanged();
     // Someone we are waiting for may just have come back.
@@ -354,6 +365,12 @@ class Engine {
         _peersChanged();
       case UriOpened():
         _uriRequests.remove(c.request)?.call(c.fd, c.problem);
+      case OpenDoor():
+        unawaited(_openDoor(c));
+      case CloseDoor():
+        _door?.closeWhenIdle();
+      case PictureReady():
+        _pictureRequests.remove(c.request)?.call(c.bytes);
       case NetworkChanged():
         unawaited(_discovery?.refresh());
         _wake();
@@ -367,6 +384,59 @@ class Engine {
     final n = ++_uriRequest;
     _uriRequests[n] = then;
     _emit(OpenUri(n, uri));
+  }
+
+  // ---- the page for devices without KarlShare -----------------------------
+
+  WebDoor? _door;
+  WebDoor? _lastDoor;
+  Future<void>? _opening;
+
+  Future<void> _openDoor(OpenDoor c) async {
+    await _opening;
+    if (_door case final door?) return door.offer(c);
+    final done = Completer<void>();
+    _opening = done.future;
+    try {
+      // It may still be saying goodbye on the port we want.
+      await _lastDoor?.shut();
+      final door = _door = await WebDoor.open(this, c);
+      _announceDoor(door.view());
+      unawaited(door.offer(c));
+    } on SocketException catch (e) {
+      _emit(EngineFault(Problem.internal, 'web page: $e'));
+      _emit(const DoorChanged(null));
+    } finally {
+      _opening = null;
+      done.complete();
+    }
+  }
+
+  List<String> get addresses => _addresses;
+
+  void _announceDoor(DoorView? v) => _emit(DoorChanged(v));
+
+  void doorChanged(WebDoor door) {
+    if (_door == door) _announceDoor(door.view());
+  }
+
+  void doorClosed(WebDoor door) {
+    if (_door != door) return;
+    _door = null;
+    _lastDoor = door;
+    _announceDoor(null);
+  }
+
+  /// A transfer that does not start with [Send] or an offer.
+  void take(Transfer t) => _transfers[t.id] = t;
+  bool holds(Transfer t) => _transfers[t.id] == t;
+
+  final Map<int, void Function(Uint8List?)> _pictureRequests = {};
+
+  void wantPicture(SourceItem item, void Function(Uint8List?) then) {
+    final n = ++_uriRequest;
+    _pictureRequests[n] = then;
+    _emit(WantPicture(n, item));
   }
 
   // ---- inviting with a QR code ---------------------------------------------
