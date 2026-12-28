@@ -3,8 +3,13 @@ package com.karlshare.karlshare
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -13,6 +18,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import android.util.Size
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
@@ -176,11 +183,49 @@ class Files(private val context: Context) {
         return file
     }
 
+    /** A small JPEG of a picture, or null when Android cannot draw it. */
+    fun small(uri: Uri): ByteArray? {
+        val made = try {
+            if (Build.VERSION.SDK_INT >= 29) resolver.loadThumbnail(uri, Size(SMALL, SMALL), null) else null
+        } catch (_: Exception) {
+            null // Not every app that shares a photo has a small one of it.
+        }
+        val bitmap = made ?: drawn(uri) ?: return null
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    private fun drawn(uri: Uri): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+        if (o.outWidth <= 0) return null
+        o.inJustDecodeBounds = false
+        o.inSampleSize = maxOf(1, minOf(o.outWidth, o.outHeight) / SMALL)
+        val flat = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) } ?: return null
+        val turn = try {
+            resolver.openInputStream(uri)?.use {
+                when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+        } catch (_: Exception) {
+            0f
+        }
+        if (turn == 0f) return flat
+        return Bitmap.createBitmap(flat, 0, 0, flat.width, flat.height, Matrix().apply { postRotate(turn) }, true)
+    }
+
     /** Makes received photos and videos show up in the gallery. */
     fun scan(paths: List<String>) =
         MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
 
     private companion object {
+        const val SMALL = 320
         const val PICK_FILES = 7101
         const val PICK_FOLDER = 7102
     }

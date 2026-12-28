@@ -12,6 +12,7 @@ import '../design/hanging.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
 import 'choose.dart';
+import 'door.dart';
 import 'scan.dart';
 import 'who.dart' show askForAddress;
 
@@ -73,7 +74,9 @@ class _TransferPageState extends State<TransferPage> {
     _open.remove(_p.id);
     final v = _p.view;
     // One that stopped half way waits at home, to be carried on.
-    if (v.state.isFinal || v.doneBytes == 0) _ks.dismiss(_p);
+    // The page keeps saying what each browser took, for as long as it is open.
+    final onPage = v.viaBrowser && v.outgoing && _ks.door.value != null;
+    if ((v.state.isFinal || v.doneBytes == 0) && !onPage) _ks.dismiss(_p);
     _ks.tidy();
     super.dispose();
   }
@@ -132,6 +135,7 @@ class _TransferPageState extends State<TransferPage> {
     final v = _p.view;
     final items = await chooseFiles(context, to: v.peerName);
     if (!mounted || items == null || items.isEmpty) return;
+    if (v.viaBrowser) return openDoor(context, items);
     showParcel(context, _ks.sendFiles(ToPeer(v.peerId), items), replace: true);
   }
 
@@ -535,7 +539,10 @@ class _Stage extends StatelessWidget {
       ),
       TransferState.reconnecting => (
         'Finding $who again',
-        'The connection dropped. What has arrived is kept.',
+        v.viaBrowser
+            ? 'Its page is closed or asleep. Wake it, or scan the code again. '
+                  'What has arrived is kept.'
+            : 'The connection dropped. What has arrived is kept.',
       ),
       TransferState.interrupted ||
       TransferState.failed => (_trouble(v).title, _trouble(v).help),

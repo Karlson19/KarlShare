@@ -123,6 +123,7 @@ object Bridge : MethodChannel.MethodCallHandler {
                 files.describe(call.arguments<List<String>>()!!.map(Uri::parse))
             }
             "openFd" -> background(result) { files.open(Uri.parse(call.arguments as String)) }
+            "small" -> background(result) { files.small(Uri.parse(call.arguments as String)) }
             "scan" -> {
                 files.scan(call.arguments<List<String>>()!!)
                 result.success(null)

@@ -14,6 +14,7 @@ import 'package:karlshare/core/needs.dart';
 import 'package:karlshare/core/settings.dart';
 import 'package:karlshare/design/theme.dart';
 import 'package:karlshare/design/weave.dart';
+import 'package:karlshare/screens/door.dart';
 import 'package:karlshare/screens/history.dart';
 import 'package:karlshare/screens/home.dart';
 import 'package:karlshare/screens/line.dart';
@@ -103,6 +104,7 @@ Parcel transfer(
   int files = 7,
   String id = 'one',
   PeerView? peer,
+  bool viaBrowser = false,
 }) {
   final who = peer ?? people.first;
   final list = [for (final f in _files.take(files)) FileEntry(f.$1, f.$2, 0)];
@@ -161,6 +163,7 @@ Parcel transfer(
           problem: problem,
           pausedByPeer: pausedByPeer,
           picture: _picture(done),
+          viaBrowser: viaBrowser,
         ),
         changes,
       ),
@@ -201,6 +204,47 @@ List<Past> past() => [
 ];
 
 final link = 'karlshare://join?${'d' * 120}';
+
+/// The page for devices without KarlShare, open for [guests].
+DoorPage door(
+  Ks ks, {
+  int files = 7,
+  List<GuestView> guests = const [],
+  List<String> addresses = const ['192.168.1.20:8990'],
+  int missing = 0,
+}) {
+  final items = [
+    for (final f in _files.take(files))
+      SourceItem(location: '/${f.$1}', name: f.$1, size: f.$2),
+  ];
+  ks.onEvent(
+    DoorChanged(
+      DoorView(
+        addresses: addresses,
+        secret: 'kx77Eq8k8png',
+        digits: '482913',
+        guests: guests,
+        fileCount: files,
+        totalBytes: items.fold(0, (n, i) => n + i.size),
+        missing: missing,
+      ),
+    ),
+  );
+  return DoorPage(items);
+}
+
+final iPhone = person(23, 'iPhone', 'ios');
+final _phones = [
+  GuestView(id: iPhone.id, name: 'iPhone', os: 'ios', here: true),
+  GuestView(id: _id(27), name: 'iPhone 2', os: 'ios', here: true),
+  GuestView(id: _id(28), name: 'iPad', os: 'ios', here: false),
+];
+
+const _direct = Hosted(
+  ssid: 'AndroidShare_4821',
+  password: 'k7wq2m9xp3',
+  ip: '192.168.49.1',
+);
 
 /// Android's answers, made up.
 class Answers extends Permissions {
@@ -358,14 +402,58 @@ final List<Scene> scenes = [
     'receive_direct',
     (ks) {
       ks
-        ..hosted.value = const Hosted(
-          ssid: 'AndroidShare_4821',
-          password: 'k7wq2m9xp3',
-          ip: '192.168.49.1',
-        )
+        ..hosted.value = _direct
         ..onEvent(InviteChanged(link));
       return const Receive();
     },
+  ),
+  ('door', door),
+  ('door_receive', (ks) => door(ks, files: 0)),
+  (
+    'door_join',
+    (ks) {
+      Ks.os = 'android';
+      ks.hosted.value = _direct;
+      return door(ks, addresses: const ['192.168.49.1:8990']);
+    },
+  ),
+  ('door_here', (ks) => door(ks, guests: _phones.take(1).toList())),
+  (
+    'door_busy',
+    (ks) {
+      Ks.os = 'android';
+      transfer(
+        ks,
+        TransferState.active,
+        done: .43,
+        files: 3,
+        peer: iPhone,
+        viaBrowser: true,
+      );
+      transfer(
+        ks,
+        TransferState.completed,
+        done: 1,
+        id: 'two',
+        peer: person(27, 'iPhone 2', 'ios'),
+        viaBrowser: true,
+      );
+      return door(ks, guests: _phones, missing: 2);
+    },
+  ),
+  ('door_offline', (ks) => door(ks, addresses: const [])),
+  (
+    't_browser_asleep',
+    (ks) => TransferPage(
+      transfer(
+        ks,
+        TransferState.reconnecting,
+        done: .43,
+        outgoing: false,
+        peer: iPhone,
+        viaBrowser: true,
+      ),
+    ),
   ),
   (
     't_connecting',
@@ -543,7 +631,12 @@ Future<void> loadFonts() async {
     }
     await loader.load();
   }
-  for (final p in [_me, for (final p in people) p.id, _id(31)]) {
+  for (final p in [
+    _me,
+    for (final p in people) p.id,
+    for (final p in _phones) p.id,
+    _id(31),
+  ]) {
     await Weave.of(p);
   }
 }

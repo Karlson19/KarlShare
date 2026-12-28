@@ -113,6 +113,9 @@ class Android {
   ];
 
   Future<int?> openFd(String uri) => _ask('openFd', uri);
+
+  /// A small JPEG of a picture.
+  Future<Uint8List?> small(String uri) => _ask('small', uri);
   Future<void> scan(List<String> paths) => _ask('scan', paths);
 
   Future<List<PhoneApp>> apps() async => [

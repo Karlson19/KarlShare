@@ -7,6 +7,7 @@ import '../core/ks.dart';
 import '../core/words.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
+import 'door.dart';
 import 'line.dart';
 import 'scan.dart';
 import 'transfer.dart';
@@ -21,6 +22,12 @@ class Who extends StatelessWidget {
     final ks = context.ks;
     if (identical(ks.shared.value, items)) ks.shared.value = null;
     showParcel(context, ks.sendFiles(target, items), replace: true);
+  }
+
+  void _iPhone(BuildContext context) {
+    final ks = context.ks;
+    if (identical(ks.shared.value, items)) ks.shared.value = null;
+    openDoor(context, items);
   }
 
   Future<void> _scan(BuildContext context) async {
@@ -86,7 +93,8 @@ class Who extends StatelessWidget {
                     padding: EdgeInsets.fromLTRB(edge, 24, edge, 8),
                     child: Text(
                       'Not here? Tap Receive on the other device and '
-                      '${canScan ? 'scan the code it shows.' : 'type the address it shows.'}',
+                      '${canScan ? 'scan the code it shows.' : 'type the address it shows.'} '
+                      'An iPhone needs no app.',
                       style: Type.support.copyWith(color: d.onField2),
                     ),
                   ),
@@ -103,8 +111,14 @@ class Who extends StatelessWidget {
                             onPressed: () => _scan(context),
                           ),
                         KsButton(
-                          'Type an address',
+                          'To an iPhone',
                           kind: canScan ? Kind.tone : Kind.main,
+                          onWall: true,
+                          onPressed: () => _iPhone(context),
+                        ),
+                        KsButton(
+                          'Type an address',
+                          kind: Kind.tone,
                           onWall: true,
                           onPressed: () => _type(context),
                         ),

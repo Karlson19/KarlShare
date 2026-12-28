@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'android.dart';
 import 'history.dart';
 import 'needs.dart';
+import 'page.dart';
 import 'settings.dart';
 import 'words.dart';
 
@@ -102,6 +103,9 @@ class Ks with WidgetsBindingObserver {
 
   /// The Wi-Fi this phone made for others, while it exists.
   final hosted = ValueNotifier<Hosted?>(null);
+
+  /// The page for devices without KarlShare, while it is open.
+  final door = ValueNotifier<DoorView?>(null);
 
   /// The phone's own Wi-Fi switch and connection. Always fine elsewhere.
   final wifi = ValueNotifier<WifiState>((
@@ -234,6 +238,11 @@ class Ks with WidgetsBindingObserver {
                 ),
               ),
             );
+      case DoorChanged():
+        door.value = e.door;
+        if (e.door == null) tidy();
+      case WantPicture():
+        smallPicture(e.item).then((b) => send(PictureReady(e.request, b)));
       case FilesSaved():
         Android.instance.scan(e.paths);
       case EngineFault():
@@ -310,11 +319,17 @@ class Ks with WidgetsBindingObserver {
   ];
 
   bool _awake = false;
+  bool _lit = false;
   DateTime _toldAt = DateTime(0);
   TransferState? _toldState;
 
   void _keepAwake() {
-    final awake = live.isNotEmpty;
+    // Nobody can reach a page on a phone that has fallen asleep.
+    final awake = live.isNotEmpty || _doorOpen;
+    if (Platform.isAndroid && _lit != _doorOpen) {
+      _lit = _doorOpen;
+      WakelockPlus.toggle(enable: _lit).ignore();
+    }
     if (awake == _awake) return;
     _awake = awake;
     if (Platform.isAndroid) {
@@ -382,6 +397,7 @@ class Ks with WidgetsBindingObserver {
       case 'unhosted':
         hosted.value = null;
         send(const NetworkChanged());
+        _offer();
       case 'left':
         send(const NetworkChanged());
     }
@@ -558,7 +574,8 @@ class Ks with WidgetsBindingObserver {
     if (made.problem == null) {
       hosted.value = made;
       send(const NetworkChanged());
-      createInvite(made);
+      if (_inviting) createInvite(made);
+      _offer();
     }
     return made;
   }
@@ -579,7 +596,7 @@ class Ks with WidgetsBindingObserver {
 
   /// Gives the phone its Wi-Fi back once nothing needs ours.
   void tidy() {
-    if (_inviting || live.isNotEmpty) return;
+    if (_inviting || _doorOpen || live.isNotEmpty) return;
     unawaited(unhost());
     if (Platform.isAndroid) unawaited(Android.instance.leave());
   }
@@ -589,6 +606,56 @@ class Ks with WidgetsBindingObserver {
     hosted.value = null;
     await Android.instance.unhost();
     send(const NetworkChanged());
+    _offer();
+  }
+
+  // ---- devices without KarlShare -------------------------------------------
+
+  bool _doorOpen = false;
+
+  /// What is on the page, for whoever opens it.
+  List<SourceItem> offered = const [];
+  Map<String, PageFile>? _page;
+
+  /// Opens a page on this device that any phone nearby can open in its browser.
+  Future<void> openDoor(List<SourceItem> items) async {
+    _doorOpen = true;
+    offered = items;
+    _keepAwake();
+    // Nobody is asked about each file that comes in through it.
+    unawaited(maySave());
+    unawaited(_mayNotify());
+    _page ??= await loadPage();
+    _offer();
+  }
+
+  void offerMore(List<SourceItem> more) {
+    final there = {for (final i in offered) i.location};
+    offered = [
+      ...offered,
+      for (final i in more)
+        if (there.add(i.location)) i,
+    ];
+    _offer();
+  }
+
+  void _offer() {
+    if (!_doorOpen || _page == null) return;
+    send(
+      OpenDoor(items: offered, page: _page!, addresses: [?hosted.value?.ip]),
+    );
+  }
+
+  /// What is moving still arrives; after that the page is gone.
+  void closeDoor() {
+    _doorOpen = false;
+    offered = const [];
+    send(const CloseDoor());
+    for (final p in parcels.value) {
+      if (p.view.viaBrowser && p.view.state.isFinal) dismiss(p);
+    }
+    _keepAwake();
+    tidy();
   }
 }
 
