@@ -82,3 +82,18 @@ the phone's processor cores and 218 MB of memory.
 
 To measure it yourself, run the two commands under "Try the engine without the
 app" in the [README](../README.md) on two computers.
+
+## The page for iPhones
+
+A Samsung Galaxy A36 served the page and a laptop opened it, as an iPhone would. Each
+file was compared afterwards and was the same.
+
+| | One file | Several, as one ZIP |
+|---|---|---|
+| Over the phone's own hotspot, 2.4 GHz | 10.0 MB/s | 10.2 MB/s |
+| Over a USB cable, to leave the Wi-Fi out | 37.9 MB/s | 37.7 MB/s |
+
+So here the Wi-Fi set the pace, not the phone. A ZIP of 4.5 GB from the laptop to
+itself went at 91 MB/s, was found whole by two other programs, and took 54 MB of
+memory. The browser was WebKitGTK, which shares its engine with Safari. **No iPhone
+was used.**
