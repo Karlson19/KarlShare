@@ -64,6 +64,12 @@ turning it on would end the hotspot. Android tells apps nothing about it, so the
 looks for a network adapter with the names makers give to hotspots. If a maker uses
 another name, the app offers to turn Wi-Fi on, as it did before.
 
+**One no is enough.** Some phones cannot run their hotspot and a Wi-Fi of ours
+together, so Android asks which one may stay. It asks again for every try, and there
+were two tries, for two frequencies. Now the app stops when the hotspot is still on
+after the first. Receive points to the hotspot instead, and says that a separate
+Wi-Fi can end it, because a laptop may be getting its internet from there.
+
 **Whichever side can connect, connects.** Firewalls and some routers let two
 devices talk in one direction only. If dialling fails, the other device is asked to
 dial instead. *Turned down:* asking people to open ports, which is the advice most

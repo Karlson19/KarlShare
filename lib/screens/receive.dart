@@ -85,6 +85,7 @@ class _ReceiveState extends State<Receive> {
         ]),
         builder: (context, _) {
           final hosted = _ks.hosted.value;
+          final hotspot = _ks.wifi.value.hotspot;
           final head = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -94,6 +95,9 @@ class _ReceiveState extends State<Receive> {
                 hosted != null
                     ? 'Scan this with the other phone. It joins this one by '
                           'itself, no internet or router needed.'
+                    : hotspot
+                    ? 'Let the other device join your hotspot. Your cloth then '
+                          'hangs on its screen, or it can scan this.'
                     : 'On the same Wi-Fi, your cloth is already hanging on '
                           'their screen. If not, let them scan this.',
                 style: Type.body.copyWith(color: d.onField2),
@@ -210,6 +214,9 @@ class _ReceiveState extends State<Receive> {
   List<Widget> _below(BuildContext context) {
     final d = context.dyes;
     final hosted = _ks.hosted.value;
+    final (:wifi, :hotspot, location: _, connected: _) = _ks.wifi.value;
+    // Once the hotspot is off, there is nothing to say about it.
+    final problem = _problem == 'refused' && !hotspot ? null : _problem;
     final address = _ks.me.value?.addresses.firstOrNull;
     final port = _ks.me.value?.controlPort;
     final support = Type.support.copyWith(color: d.onField2);
@@ -234,8 +241,8 @@ class _ReceiveState extends State<Receive> {
       ];
     }
     return [
-      if (_problem != null) ...[
-        _Trouble(_problem!, onRetry: _host),
+      if (problem != null) ...[
+        _Trouble(problem, onRetry: _host),
         const SizedBox(height: 20),
       ],
       if (address != null)
@@ -253,10 +260,16 @@ class _ReceiveState extends State<Receive> {
         )
       else
         Text('This device is not on any network.', style: support),
-      if (Ks.isAndroid && _problem == null) ...[
+      if (Ks.isAndroid && problem == null && hotspot && !wifi) ...[
+        const SizedBox(height: 16),
+        Text(
+          'To make a separate Wi-Fi, turn your hotspot off first.',
+          style: support,
+        ),
+      ] else if (Ks.isAndroid && problem == null) ...[
         const SizedBox(height: 16),
         KsButton(
-          'Connect without a router',
+          hotspot ? 'Make a separate Wi-Fi' : 'Connect without a router',
           kind: Kind.tone,
           icon: Icons.wifi_tethering_rounded,
           onWall: true,
@@ -264,7 +277,11 @@ class _ReceiveState extends State<Receive> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Makes a Wi-Fi between the two phones. Often faster than a shared one.',
+          hotspot
+              ? 'Often faster, but it can turn your hotspot off for everyone '
+                    'on it.'
+              : 'Makes a Wi-Fi between the two phones. Often faster than a '
+                    'shared one.',
           style: support,
         ),
       ],
@@ -294,6 +311,13 @@ class _Trouble extends StatelessWidget {
         'Without it Android does not let KarlShare make a Wi-Fi.',
         'Open settings',
         () => Android.instance.openSettings('app'),
+      ),
+      'refused' => (
+        'Your hotspot stayed on',
+        'So no separate Wi-Fi was made. The other device can join your hotspot '
+            'instead.',
+        'Try again',
+        onRetry,
       ),
       'busy' => (
         'The Wi-Fi is busy',
@@ -325,7 +349,14 @@ class _Trouble extends StatelessWidget {
         Wrap(
           spacing: 10,
           children: [
-            KsButton(label, height: 48, onPressed: action),
+            KsButton(
+              label,
+              // Nothing is wrong, so nothing has to be done.
+              kind: why == 'refused' ? Kind.tone : Kind.main,
+              onWall: true,
+              height: 48,
+              onPressed: action,
+            ),
             if (action != onRetry)
               KsButton(
                 'Try again',

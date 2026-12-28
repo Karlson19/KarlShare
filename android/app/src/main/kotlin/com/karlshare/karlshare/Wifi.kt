@@ -53,6 +53,7 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
             context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
         ),
         "connected" to (router != null || joined != null || sharing()),
+        "hotspot" to sharing(),
     )
 
     /**
@@ -149,8 +150,7 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
         val hasDirect = channel != null && wifi.isWifiEnabled &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
         if (!hasDirect) return hotspot(done)
-        // A group left over from before would make this fail.
-        direct!!.removeGroup(channel, answered {
+        val make = {
             if (Build.VERSION.SDK_INT >= 29) {
                 val bands = if (fast) {
                     listOf(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ, WifiP2pConfig.GROUP_OWNER_BAND_AUTO)
@@ -159,9 +159,26 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
                 }
                 group(bands, done)
             } else {
-                direct.createGroup(channel, created({ describe(20, done) }, { hotspot(done) }))
+                direct!!.createGroup(
+                    channel,
+                    created({ describe(20, done) }, { unlessKept(done) { hotspot(done) } }),
+                )
             }
-        })
+        }
+        // A group left over from before would make this fail. Next to a hotspot
+        // there is none, and Android could ask its question for this already.
+        if (sharing()) make() else direct!!.removeGroup(channel, answered(make))
+    }
+
+    /**
+     * While the person's own hotspot is on, Android asks them whether it may go,
+     * and asks again for every further try. If it is still on after a try, the
+     * answer was no, and that is the end of it.
+     */
+    private fun unlessKept(done: (Map<String, Any?>) -> Unit, next: () -> Unit) {
+        if (!sharing()) return next()
+        // After a yes, the hotspot takes a moment to go.
+        main.postDelayed({ if (sharing()) done(mapOf("problem" to "refused")) else next() }, 800)
     }
 
     @RequiresApi(29)
@@ -175,7 +192,7 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
             .build()
         direct!!.createGroup(
             channel!!, config,
-            created({ describe(20, done) }, { group(bands.drop(1), done) }),
+            created({ describe(20, done) }, { unlessKept(done) { group(bands.drop(1), done) } }),
         )
     }
 
@@ -192,7 +209,7 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
                 main.postDelayed({ describe(tries - 1, done) }, 250)
             } else {
                 direct.removeGroup(channel, null)
-                hotspot(done)
+                unlessKept(done) { hotspot(done) }
             }
         }
     }
@@ -215,7 +232,13 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
                 }
 
                 override fun onFailed(reason: Int) = done(
-                    mapOf("problem" to if (reason == ERROR_TETHERING_DISALLOWED) "disallowed" else "busy"),
+                    mapOf(
+                        "problem" to when {
+                            reason == ERROR_TETHERING_DISALLOWED -> "disallowed"
+                            sharing() -> "refused"
+                            else -> "busy"
+                        },
+                    ),
                 )
             }, main)
         } catch (e: SecurityException) {

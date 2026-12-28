@@ -234,7 +234,12 @@ Future<Widget> _ready(
   ks
     ..androidVersion = sdk
     ..permissions = Answers(allowed: allowed, settled: refused != null)
-    ..wifi.value = (wifi: wifi, location: location, connected: false);
+    ..wifi.value = (
+      wifi: wifi,
+      location: location,
+      connected: false,
+      hotspot: false,
+    );
   final r = Readiness(ks, purpose);
   await r.check();
   if (refused != null) await r.fix(refused);
@@ -278,7 +283,12 @@ final List<Scene> scenes = [
     (ks) {
       ks
         ..onEvent(const PeersChanged([]))
-        ..wifi.value = (wifi: false, location: true, connected: false);
+        ..wifi.value = (
+          wifi: false,
+          location: true,
+          connected: false,
+          hotspot: false,
+        );
       return const Home();
     },
   ),
@@ -326,6 +336,21 @@ final List<Scene> scenes = [
     'receive',
     (ks) {
       ks.onEvent(InviteChanged(link));
+      return const Receive();
+    },
+  ),
+  (
+    'receive_hotspot',
+    (ks) {
+      Ks.os = 'android';
+      ks
+        ..wifi.value = (
+          wifi: true,
+          location: true,
+          connected: true,
+          hotspot: true,
+        )
+        ..onEvent(InviteChanged(link));
       return const Receive();
     },
   ),

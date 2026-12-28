@@ -83,12 +83,13 @@ class Android {
       await _ask<bool>('join', {'ssid': ssid, 'password': password}) ?? false;
   Future<void> leave() => _ask('leave');
 
-  Future<({bool wifi, bool location, bool connected})> wifi() async {
+  Future<WifiState> wifi() async {
     final m = await _ask<Map<Object?, Object?>>('wifi');
     return (
       wifi: m?['wifi'] as bool? ?? true,
       location: m?['location'] as bool? ?? true,
       connected: m?['connected'] as bool? ?? true,
+      hotspot: m?['hotspot'] as bool? ?? false,
     );
   }
 
@@ -130,6 +131,10 @@ class Android {
       await _ask<bool>('install', apks) ?? false;
 }
 
+/// The switches, whether nearby devices can be reached, and whether that is
+/// through the hotspot of this phone, which the person turned on themself.
+typedef WifiState = ({bool wifi, bool location, bool connected, bool hotspot});
+
 /// A Wi-Fi network this phone made for others to join, or why it could not.
 class Hosted {
   const Hosted({
@@ -149,7 +154,8 @@ class Hosted {
   final String? ip;
   final int? mhz;
 
-  /// `unsupported`, `disallowed`, `busy`, `location` or `permission`.
+  /// `unsupported`, `disallowed`, `busy`, `location` or `permission`. `refused`
+  /// means the person kept their own hotspot.
   final String? problem;
 }
 

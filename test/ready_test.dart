@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:karlshare/core/android.dart';
 import 'package:karlshare/core/ks.dart';
 import 'package:karlshare/core/needs.dart';
 import 'package:karlshare/design/parts.dart';
@@ -28,6 +29,7 @@ void main() {
     bool wifi = false,
     bool location = true,
     bool connected = false,
+    bool hotspot = false,
     Set<Need> has = const {},
     Widget? home,
   }) async {
@@ -41,7 +43,12 @@ void main() {
     ks = (await tester.runAsync(madeUp))!
       ..androidVersion = sdk
       ..permissions = answers
-      ..wifi.value = (wifi: wifi, location: location, connected: connected)
+      ..wifi.value = (
+        wifi: wifi,
+        location: location,
+        connected: connected || hotspot,
+        hotspot: hotspot,
+      )
       ..onEvent(const PeersChanged([]));
     final came = <Object?>[];
     await tester.pumpWidget(
@@ -72,8 +79,12 @@ void main() {
     return came;
   }
 
-  void switched({required bool wifi, bool location = true}) =>
-      ks.wifi.value = (wifi: wifi, location: location, connected: false);
+  void switched({required bool wifi, bool location = true}) => ks.wifi.value = (
+    wifi: wifi,
+    location: location,
+    connected: false,
+    hotspot: false,
+  );
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 60; i++) {
@@ -218,7 +229,7 @@ void main() {
     testWidgets('home does not ask for Wi-Fi, nor does Receive', (
       tester,
     ) async {
-      await phone(tester, Purpose.host, connected: true, home: const Home());
+      await phone(tester, Purpose.host, hotspot: true, home: const Home());
       await settle(tester);
       expect(find.text('Wi-Fi is off'), findsNothing);
       expect(find.text('Turn on Wi-Fi'), findsNothing);
@@ -226,11 +237,14 @@ void main() {
       expect(find.byType(Ready), findsNothing);
       expect(find.byType(Receive), findsOneWidget);
       expect(find.text('Making a Wi-Fi'), findsNothing);
+      // Without its Wi-Fi the phone could not make one next to the hotspot.
+      expect(find.text('Make a separate Wi-Fi'), findsNothing);
+      expect(find.textContaining('turn your hotspot off first'), findsOne);
       await leave(tester);
     });
 
     testWidgets('scanning asks for the camera alone', (tester) async {
-      await phone(tester, Purpose.scan, connected: true);
+      await phone(tester, Purpose.scan, hotspot: true);
       await tap(tester, 'go');
       expect(find.text('Turn on'), findsNothing);
       await tap(tester, 'Allow');
@@ -242,9 +256,67 @@ void main() {
     testWidgets('joining a Wi-Fi someone made does need the switch', (
       tester,
     ) async {
-      await phone(tester, Purpose.join, connected: true);
+      await phone(tester, Purpose.join, hotspot: true);
       await tap(tester, 'go');
       expect(find.text('Turn on'), findsOneWidget);
+      await leave(tester);
+    });
+  });
+
+  group('with the hotspot of the phone on, and its Wi-Fi too,', () {
+    Future<List<Hosted>> receive(WidgetTester tester, Hosted answer) async {
+      await phone(
+        tester,
+        Purpose.host,
+        wifi: true,
+        hotspot: true,
+        has: {Need.nearby},
+        home: const Receive(),
+      );
+      final asked = <Hosted>[];
+      ks.makeWifi = () async {
+        asked.add(answer);
+        return answer;
+      };
+      await settle(tester);
+      return asked;
+    }
+
+    testWidgets('Receive points to the hotspot, and makes nothing by itself', (
+      tester,
+    ) async {
+      final asked = await receive(tester, const Hosted.no('refused'));
+      expect(find.textContaining('Your cloth then hangs'), findsOne);
+      expect(find.text('Connect without a router'), findsNothing);
+      expect(find.text('Make a separate Wi-Fi'), findsOne);
+      expect(asked, isEmpty);
+      await leave(tester);
+    });
+
+    testWidgets('a no is said once, and gone with the hotspot', (tester) async {
+      final asked = await receive(tester, const Hosted.no('refused'));
+      await tap(tester, 'Make a separate Wi-Fi');
+      expect(asked, hasLength(1));
+      expect(find.text('Your hotspot stayed on'), findsOne);
+      expect(find.text('The Wi-Fi is busy'), findsNothing);
+      expect(kindOf(tester, 'Try again'), Kind.tone);
+
+      switched(wifi: true);
+      await settle(tester);
+      expect(find.text('Your hotspot stayed on'), findsNothing);
+      expect(find.text('Connect without a router'), findsOne);
+      expect(asked, hasLength(1));
+      await leave(tester);
+    });
+
+    testWidgets('a yes shows the new Wi-Fi', (tester) async {
+      await receive(
+        tester,
+        const Hosted(ssid: 'DIRECT-ks-KarlShare-7wq2', password: 'k7wq2m9xp3'),
+      );
+      await tap(tester, 'Make a separate Wi-Fi');
+      expect(find.textContaining('Your cloth then hangs'), findsNothing);
+      expect(find.textContaining('It joins this one by itself'), findsOne);
       await leave(tester);
     });
   });

@@ -104,7 +104,15 @@ class Ks with WidgetsBindingObserver {
   final hosted = ValueNotifier<Hosted?>(null);
 
   /// The phone's own Wi-Fi switch and connection. Always fine elsewhere.
-  final wifi = ValueNotifier((wifi: true, location: true, connected: true));
+  final wifi = ValueNotifier<WifiState>((
+    wifi: true,
+    location: true,
+    connected: true,
+    hotspot: false,
+  ));
+
+  /// Makes a Wi-Fi with no router. Tests put their own here.
+  Future<Hosted> Function() makeWifi = Android.instance.host;
 
   /// Asks Android for what it wants to be asked for.
   Permissions permissions = const Permissions();
@@ -546,7 +554,7 @@ class Ks with WidgetsBindingObserver {
       final need = androidVersion >= 33 ? Need.nearby : Need.location;
       if (!await permissions.has(need)) return const Hosted.no('permission');
     }
-    final made = await Android.instance.host();
+    final made = await makeWifi();
     if (made.problem == null) {
       hosted.value = made;
       send(const NetworkChanged());
