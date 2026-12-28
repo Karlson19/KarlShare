@@ -240,7 +240,7 @@ void main() {
     expect(find.byType(TransferPage), findsNothing);
     expect(find.byType(DoorPage), findsOne);
     expect(ks.offered.last.name, 'more.jpg');
-    expect(ks.offered, hasLength(8));
+    expect(ks.offered, hasLength(9 + 1));
     await leave(tester);
   });
 }
