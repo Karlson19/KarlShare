@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#D9E1F6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151D4E">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<title>KarlShare</title>
+<link rel="icon" href="/a/icon.png">
+<link rel="apple-touch-icon" href="/a/icon.png">
+<link rel="preload" href="/a/onest.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/a/page.css">
+<script type="module" src="/a/page.js"></script>
+</head>
+<body>
+<noscript><p class="plain">This page needs JavaScript to send and save files. Turn it on in the settings of your browser, then load the page again.</p></noscript>
+
+<main id="page" hidden>
+  <section class="wall" id="wall">
+    <div class="rod" aria-hidden="true"></div>
+    <div class="stage" id="stage" aria-hidden="true">
+      <div class="hanging" id="hanging"></div>
+      <canvas class="loom" id="loom" hidden></canvas>
+    </div>
+    <div class="words">
+      <h1 id="title" tabindex="-1"></h1>
+      <p class="lead" id="lead"></p>
+      <div class="numbers" id="numbers" hidden>
+        <strong id="percent"></strong>
+        <span><b id="speed"></b><span id="left"></span><span id="part"></span></span>
+      </div>
+      <form id="digits" hidden novalidate>
+        <input id="digits-in" name="digits" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="9" placeholder="482 913" aria-labelledby="title" aria-describedby="digits-no">
+        <p class="wrong" id="digits-no" role="alert"></p>
+        <button class="button main" type="submit">Open</button>
+      </form>
+      <div class="actions" id="actions"></div>
+      <p class="note" id="note" hidden></p>
+    </div>
+  </section>
+
+  <section class="sheet" id="sheet" hidden>
+    <section id="moving" hidden>
+      <h2 id="moving-title"></h2>
+      <ul class="rows" id="moving-rows"></ul>
+      <p class="more" id="moving-more" hidden></p>
+    </section>
+
+    <section id="photos" hidden>
+      <h2 id="photos-title"></h2>
+      <p class="hint" id="photos-hint"></p>
+      <ul class="tiles" id="photos-tiles"></ul>
+    </section>
+
+    <section id="files" hidden>
+      <h2 id="files-title"></h2>
+      <ul class="rows" id="files-rows"></ul>
+    </section>
+
+    <details id="help" hidden>
+      <summary>Move them into Photos<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <ol>
+        <li>Open the Files app, then Downloads.</li>
+        <li id="help-zip">Tap <b id="help-name"></b>. A folder with everything in it appears.</li>
+        <li>Open a photo or video, tap Share, then Save Image or Save Video. For several, tap the three dots, Select, choose them, then Share.</li>
+      </ol>
+    </details>
+
+    <footer>
+      <p>Files go straight between the two devices over this Wi-Fi, not over the internet. Others on a public Wi-Fi could look in, so use one you trust.</p>
+      <p class="brand" translate="no"><img src="/a/icon.png" alt="" width="24" height="24">KarlShare</p>
+    </footer>
+  </section>
+</main>
+
+<dialog id="viewer" aria-labelledby="viewer-name">
+  <div class="viewer-bar">
+    <p id="viewer-name"></p>
+    <button class="icon" id="viewer-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="viewer-photo" id="viewer-photo"></div>
+  <div class="viewer-foot">
+    <button class="icon" id="viewer-before" type="button" aria-label="Photo before this"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <p id="viewer-how"></p>
+    <button class="icon" id="viewer-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</dialog>
+
+<input id="picker" type="file" multiple hidden aria-hidden="true" tabindex="-1">
+</body>
+</html>
