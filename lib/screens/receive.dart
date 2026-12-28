@@ -3,15 +3,30 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/android.dart';
 import '../core/ks.dart';
+import '../core/needs.dart';
 import '../design/hanging.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
+import 'ready.dart';
 import 'scan.dart';
+
+/// Opens [Receive], after the phone may do what that takes.
+Future<void> openReceive(BuildContext context) async {
+  final ks = context.ks;
+  Widget page(BuildContext _) => const Receive();
+  await (Receive.makesWifi(ks)
+      ? whenReady<void>(context, Purpose.host, page)
+      : Navigator.of(context).push<void>(MaterialPageRoute(builder: page)));
+}
 
 /// Being found when the line does not do it by itself: a code to scan, with a
 /// Wi-Fi of our own behind it when there is none to share.
 class Receive extends StatefulWidget {
   const Receive({super.key});
+
+  /// There is no network to be found on, so the phone makes one.
+  static bool makesWifi(Ks ks) =>
+      Ks.isAndroid && !ks.wifi.value.connected && ks.hosted.value == null;
 
   @override
   State<Receive> createState() => _ReceiveState();
@@ -26,7 +41,7 @@ class _ReceiveState extends State<Receive> {
   void initState() {
     super.initState();
     _ks.startInviting();
-    if (Ks.isAndroid && !_ks.wifi.value.connected && _ks.hosted.value == null) {
+    if (Receive.makesWifi(_ks)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _host());
     }
   }
@@ -35,6 +50,10 @@ class _ReceiveState extends State<Receive> {
   void dispose() {
     _ks.stopInviting();
     super.dispose();
+  }
+
+  Future<void> _ask() async {
+    if (await getReady(context, Purpose.host) && mounted) await _host();
   }
 
   Future<void> _host() async {
@@ -238,7 +257,7 @@ class _ReceiveState extends State<Receive> {
           kind: Kind.tone,
           icon: Icons.wifi_tethering_rounded,
           onWall: true,
-          onPressed: _making ? null : _host,
+          onPressed: _making ? null : _ask,
         ),
         const SizedBox(height: 8),
         Text(

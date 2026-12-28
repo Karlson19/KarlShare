@@ -10,12 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:karlshare/core/android.dart';
 import 'package:karlshare/core/history.dart';
 import 'package:karlshare/core/ks.dart';
+import 'package:karlshare/core/needs.dart';
 import 'package:karlshare/core/settings.dart';
 import 'package:karlshare/design/theme.dart';
 import 'package:karlshare/design/weave.dart';
 import 'package:karlshare/screens/history.dart';
 import 'package:karlshare/screens/home.dart';
 import 'package:karlshare/screens/line.dart';
+import 'package:karlshare/screens/ready.dart';
 import 'package:karlshare/screens/receive.dart';
 import 'package:karlshare/screens/settings.dart';
 import 'package:karlshare/screens/transfer.dart';
@@ -200,6 +202,45 @@ List<Past> past() => [
 
 final link = 'karlshare://join?${'d' * 120}';
 
+/// Android's answers, made up.
+class Answers extends Permissions {
+  Answers({this.allowed = const {}, this.next = false, this.settled = false});
+
+  final Set<Need> allowed;
+  bool next;
+  bool settled;
+  final opened = <String>[];
+
+  @override
+  Future<bool> has(Need n) async => allowed.contains(n);
+  @override
+  Future<({bool yes, bool settled})> ask(Need n) async =>
+      (yes: next, settled: settled);
+  @override
+  Future<void> open(String settings) async => opened.add(settings);
+}
+
+/// The screen that asks for what is missing, for a phone that has the rest.
+Future<Widget> _ready(
+  Ks ks,
+  Purpose purpose, {
+  int sdk = 36,
+  Set<Need> allowed = const {},
+  bool wifi = false,
+  bool location = true,
+  Need? refused,
+}) async {
+  Ks.os = 'android'; // On the wide screen this is a tablet.
+  ks
+    ..androidVersion = sdk
+    ..permissions = Answers(allowed: allowed, settled: refused != null)
+    ..wifi.value = (wifi: wifi, location: location, connected: false);
+  final r = Readiness(ks, purpose);
+  await r.check();
+  if (refused != null) await r.fix(refused);
+  return Ready(r, onReady: () {});
+}
+
 final List<Scene> scenes = [
   ('welcome', (ks) => const Welcome()),
   (
@@ -256,6 +297,30 @@ final List<Scene> scenes = [
       for (final f in _files)
         SourceItem(location: '/${f.$1}', name: f.$1, size: f.$2),
     ]),
+  ),
+  ('ready_receive', (ks) => _ready(ks, Purpose.host)),
+  (
+    'ready_receive_enough',
+    (ks) => _ready(ks, Purpose.host, allowed: {Need.nearby}),
+  ),
+  (
+    'ready_receive_android_12',
+    (ks) => _ready(
+      ks,
+      Purpose.host,
+      sdk: 31,
+      allowed: {Need.location},
+      location: false,
+      wifi: true,
+    ),
+  ),
+  (
+    'ready_scan_refused',
+    (ks) => _ready(ks, Purpose.scan, refused: Need.camera),
+  ),
+  (
+    'ready_done',
+    (ks) => _ready(ks, Purpose.scan, allowed: {Need.camera}, wifi: true),
   ),
   (
     'receive',

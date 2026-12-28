@@ -20,6 +20,9 @@ motion. This file holds the measurements that repeat.
 - **Wide layout from 840:** the wall takes the room, the side column is 400.
 - **Focal point on each screen:** home, the cloths; choosing, the pictures;
   transfer, the loom; question, the name of who is asking; code, the digits.
+- **Asking for permissions** (`Ready`): one row for each, the button at its side,
+  under it with large letters. Done is a green tick and a word. The way on without
+  is there from the start, and grey until it works, so nothing moves.
 - **One yellow thing at a time.** If two things need an answer, the first in line
   is yellow.
 - **Every screen is drawn by tests** in both themes, at 375 and 1440 wide, and

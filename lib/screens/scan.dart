@@ -5,17 +5,17 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/android.dart';
 import '../core/ks.dart';
+import '../core/needs.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
+import 'ready.dart';
 
 bool get canScan => Ks.isPhone;
 
 /// Opens the camera, reads the code of a Receive screen, and joins the other
 /// phone's Wi-Fi when the code carries one.
 Future<Target?> scanForTarget(BuildContext context) async {
-  final link = await Navigator.of(
-    context,
-  ).push<String>(MaterialPageRoute(builder: (_) => const Scan()));
+  final link = await whenReady(context, Purpose.scan, (_) => const Scan());
   if (link == null || !context.mounted) return null;
   return targetFromLink(context, link);
 }
@@ -28,6 +28,7 @@ Future<Target?> targetFromLink(BuildContext context, String link) async {
     return null;
   }
   if (!invite.hasWifi) return ToInvite(link);
+  if (!await getReady(context, Purpose.join) || !context.mounted) return null;
   final joined = await showDialog<bool>(
     context: context,
     barrierDismissible: false,

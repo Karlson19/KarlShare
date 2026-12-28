@@ -638,7 +638,7 @@ class _MusicTabState extends State<_MusicTab> with _Library {
             id: a.id,
             title: a.title ?? 'Sound',
             support: _Tile._length(a.duration),
-            leading: const _Glyph(Icons.music_note_rounded),
+            leading: const Glyph(Icons.music_note_rounded),
             onTap: () => widget.picks.toggleAssets([a]),
           );
         },
@@ -648,22 +648,6 @@ class _MusicTabState extends State<_MusicTab> with _Library {
 }
 
 /// A picture for something that has none.
-class _Glyph extends StatelessWidget {
-  const _Glyph(this.icon);
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
-    decoration: BoxDecoration(
-      color: context.dyes.sunk,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Icon(icon, color: context.dyes.ink2),
-  );
-}
-
 class _TickRow extends StatelessWidget {
   const _TickRow({
     required this.picks,
@@ -783,7 +767,7 @@ class _AppsTabState extends State<_AppsTab> {
                             a.id,
                           ),
                           builder: (context, s) => s.data == null
-                              ? const _Glyph(Icons.android_rounded)
+                              ? const Glyph(Icons.android_rounded)
                               : Image.memory(s.data!, cacheWidth: 132),
                         ),
                       ),
@@ -841,7 +825,7 @@ class _FilesTabState extends State<_FilesTab> {
     itemBuilder: (context, i) {
       if (i == 0) {
         return KsRow(
-          leading: const _Glyph(Icons.file_open_outlined),
+          leading: const Glyph(Icons.file_open_outlined),
           title: 'Choose files',
           support: 'Documents, archives, anything on this phone',
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -850,7 +834,7 @@ class _FilesTabState extends State<_FilesTab> {
       }
       if (i == 1) {
         return KsRow(
-          leading: const _Glyph(Icons.folder_open_rounded),
+          leading: const Glyph(Icons.folder_open_rounded),
           title: 'Choose a folder',
           support: _reading
               ? 'Reading what is inside'
@@ -865,7 +849,7 @@ class _FilesTabState extends State<_FilesTab> {
         id: f.location,
         title: _baseName(f.name),
         support: f.size >= 0 ? sizeText(f.size) : 'Folder',
-        leading: _Glyph(glyphFor(f.name)),
+        leading: Glyph(glyphFor(f.name)),
         onTap: () => widget.picks.toggleItems(f.location, [f]),
       );
     },

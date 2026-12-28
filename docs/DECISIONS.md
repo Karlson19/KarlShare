@@ -51,6 +51,18 @@ arriving, that file can be damaged although both screens said it arrived.
 install of the app made, so the check says "free" and the rename then fails. The
 engine tries the next name instead of leaving the file out.
 
+**Everything Android asks for, on one screen, and only when it is needed.** Making a
+Wi-Fi or scanning a code takes two or three things from the phone: a permission, a
+switch, sometimes both. `Ready` shows them together, each with its reason, and is
+skipped when nothing is missing. *Turned down:* asking for everything at the first
+start, because people say no to what they do not understand yet, and Android stops
+asking after the second no.
+
+**The phone's own hotspot counts as a network.** Its Wi-Fi switch is off then, and
+turning it on would end the hotspot. Android tells apps nothing about it, so the app
+looks for a network adapter with the names makers give to hotspots. If a maker uses
+another name, the app offers to turn Wi-Fi on, as it did before.
+
 **Whichever side can connect, connects.** Firewalls and some routers let two
 devices talk in one direction only. If dialling fails, the other device is asked to
 dial instead. *Turned down:* asking people to open ports, which is the advice most

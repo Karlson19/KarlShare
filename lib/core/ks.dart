@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'android.dart';
 import 'history.dart';
+import 'needs.dart';
 import 'settings.dart';
 import 'words.dart';
 
@@ -104,6 +105,9 @@ class Ks with WidgetsBindingObserver {
 
   /// The phone's own Wi-Fi switch and connection. Always fine elsewhere.
   final wifi = ValueNotifier((wifi: true, location: true, connected: true));
+
+  /// Asks Android for what it wants to be asked for.
+  Permissions permissions = const Permissions();
 
   /// Files that came from another app's share sheet, waiting for a device.
   final shared = ValueNotifier<List<SourceItem>?>(null);
@@ -365,6 +369,8 @@ class Ks with WidgetsBindingObserver {
       case 'network':
         send(const NetworkChanged());
         unawaited(refreshWifi());
+      case 'switches':
+        unawaited(refreshWifi());
       case 'unhosted':
         hosted.value = null;
         send(const NetworkChanged());
@@ -537,11 +543,8 @@ class Ks with WidgetsBindingObserver {
 
   Future<Hosted> host() async {
     if (Platform.isAndroid) {
-      final need = androidVersion >= 33
-          ? Permission.nearbyWifiDevices
-          : Permission.location;
-      final s = await need.request();
-      if (!s.isGranted) return const Hosted.no('permission');
+      final need = androidVersion >= 33 ? Need.nearby : Need.location;
+      if (!await permissions.has(need)) return const Hosted.no('permission');
     }
     final made = await Android.instance.host();
     if (made.problem == null) {

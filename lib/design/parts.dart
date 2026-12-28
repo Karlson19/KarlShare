@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
@@ -231,6 +232,23 @@ class KsRow extends StatelessWidget {
   }
 }
 
+/// What a row is about, where there is no picture of it.
+class Glyph extends StatelessWidget {
+  const Glyph(this.icon, {super.key});
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    decoration: BoxDecoration(
+      color: context.dyes.sunk,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, color: context.dyes.ink2),
+  );
+}
+
 /// A page that is all wall: cloth above, words and buttons below.
 class Wall extends StatelessWidget {
   const Wall({super.key, required this.child, this.bar, this.toEdge = false});
@@ -250,6 +268,22 @@ class Wall extends StatelessWidget {
       body: SafeArea(top: bar == null, bottom: !toEdge, child: child),
     );
   }
+}
+
+/// Takes the room that is left and asks for none, so that a page still scrolls
+/// when there is none. What is inside may then look at how much it got.
+class Leftover extends SingleChildRenderObjectWidget {
+  const Leftover({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLeftover();
+}
+
+class _RenderLeftover extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicHeight(double width) => 0;
+  @override
+  double computeMaxIntrinsicHeight(double width) => 0;
 }
 
 /// The bar of a [Wall]: a way back and nothing else, unless given more.

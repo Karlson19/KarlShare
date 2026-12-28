@@ -1,7 +1,10 @@
 package com.karlshare.karlshare
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
@@ -18,8 +21,10 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -47,12 +52,30 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
         "location" to LocationManagerCompat.isLocationEnabled(
             context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
         ),
-        "connected" to (router != null || joined != null),
+        "connected" to (router != null || joined != null || sharing()),
     )
+
+    /**
+     * The person's own hotspot is on. Android tells apps nothing about it, but it
+     * has a network adapter with an address. Turning Wi-Fi on would end it, and
+     * nearby devices are already reached through it.
+     */
+    private fun sharing(): Boolean {
+        if (hosting) return false
+        val known = listOfNotNull(router, joined)
+            .mapNotNull { networks.getLinkProperties(it)?.interfaceName }
+        return adapters().any { it.name !in known && ACCESS_POINT.containsMatchIn(it.name) }
+    }
+
+    /** Turns Wi-Fi on, which only Android 9 and older let an app do. */
+    @Suppress("DEPRECATION")
+    fun turnOn() = Build.VERSION.SDK_INT < 29 && wifi.setWifiEnabled(true)
 
     // ---- the network we are on ----------------------------------------------
 
     private var watching = false
+    private var wasOn = wifi.isWifiEnabled
+    private var switchedOn = -2500L
 
     fun watch() {
         if (watching) return
@@ -80,6 +103,22 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
                 }
             }
         })
+        val switches = IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION).apply {
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+            addAction(HOTSPOT_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                val on = wifi.isWifiEnabled
+                if (on && !wasOn) switchedOn = SystemClock.elapsedRealtime()
+                wasOn = on
+                emit("switches", null)
+                // The hotspot gets its address a moment after it says it is on.
+                if (intent.action == HOTSPOT_CHANGED) {
+                    main.postDelayed({ emit("network", null) }, 1000)
+                }
+            }
+        }, switches, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /**
@@ -101,6 +140,12 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
      */
     fun host(fast: Boolean, done: (Map<String, Any?>) -> Unit) {
         unhost()
+        // Wi-Fi Direct starts a little after the Wi-Fi it belongs to.
+        val wait = switchedOn + 2500 - SystemClock.elapsedRealtime()
+        if (wait > 0) main.postDelayed({ start(fast, done) }, wait) else start(fast, done)
+    }
+
+    private fun start(fast: Boolean, done: (Map<String, Any?>) -> Unit) {
         val hasDirect = channel != null && wifi.isWifiEnabled &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
         if (!hasDirect) return hotspot(done)
@@ -204,8 +249,13 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
         main.postDelayed({ address(before, tries - 1, done) }, 150)
     }
 
-    private fun addresses(): Set<String> = NetworkInterface.getNetworkInterfaces().asSequence()
-        .filter { it.isUp && !it.isLoopback && !it.name.startsWith("rmnet") && !it.name.startsWith("ccmni") }
+    /** The network adapters in use, without the ones for mobile data. */
+    private fun adapters(): Sequence<NetworkInterface> =
+        (NetworkInterface.getNetworkInterfaces() ?: return emptySequence()).asSequence()
+            .filter { it.isUp && !it.isLoopback && !it.name.startsWith("rmnet") && !it.name.startsWith("ccmni") }
+            .filter { a -> a.inetAddresses.asSequence().any { it is Inet4Address } }
+
+    private fun addresses(): Set<String> = adapters()
         .flatMap { it.inetAddresses.asSequence() }
         .filterIsInstance<Inet4Address>()
         .mapNotNull { it.hostAddress }
@@ -304,5 +354,13 @@ class Wifi(private val context: Context, private val emit: (String, Any?) -> Uni
         joining = null
         joined = null
         route()
+    }
+
+    private companion object {
+        /** Sent by Android, though it has no name in the public SDK. */
+        const val HOTSPOT_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
+
+        /** What makers call the adapter of a hotspot. */
+        val ACCESS_POINT = Regex("^(swlan|ap\\d|ap_br|softap|wifi_ap|wlan)")
     }
 }

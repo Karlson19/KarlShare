@@ -161,9 +161,7 @@ class _HomeState extends State<Home> {
                         kind: Kind.tone,
                         onWall: true,
                         height: 64,
-                        onPressed: _ready
-                            ? () => open(context, const Receive())
-                            : null,
+                        onPressed: _ready ? () => openReceive(context) : null,
                       ),
                     ),
                   ],
@@ -275,7 +273,7 @@ class _HomeState extends State<Home> {
                                 onWall: true,
                                 height: 64,
                                 onPressed: _ready
-                                    ? () => open(context, const Receive())
+                                    ? () => openReceive(context)
                                     : null,
                               ),
                             ],
@@ -408,7 +406,7 @@ class _Headline extends StatelessWidget {
                 null,
                 null,
               )
-            : !wifi.wifi && ks.hosted.value == null
+            : !wifi.wifi && !wifi.connected && ks.hosted.value == null
             ? (
                 'Wi-Fi is off',
                 null,

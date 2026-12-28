@@ -208,6 +208,7 @@ object Bridge : MethodChannel.MethodCallHandler {
     }
 
     private fun openSettings(which: String) {
+        if (which == "wifi" && wifi.turnOn()) return
         val action = when (which) {
             "wifi" -> if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS
             "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
