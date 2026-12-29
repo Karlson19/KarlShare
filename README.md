@@ -61,15 +61,19 @@ sent from the iPhone need the page open and the screen on until they are done.
 
 ## To an Android phone that does not have it
 
-Tap **Give KarlShare**. The other phone points its camera at the code, and a page
-opens that your own phone serves. Now take hold of the cloth on your screen and pull
-until it comes off the rod. Touch the other phone with the same fingers: the cloth
-falls out of them, hangs itself up there, and is woven while the app comes over.
-Nothing goes over the internet.
+Tap **Give KarlShare**, take hold of the cloth on your screen and pull until it comes
+off the rod. There are two ways from there, and neither goes over the internet:
 
-What Android asks after that cannot be left out, and the page goes through it: the
-browser warns about every app from outside a store, and wants to be allowed to
-install one, once. Samsung's Auto Blocker has to be off for the moment.
+- **With Quick Share**, which nearly every Android phone has. It opens with KarlShare
+  in it, you tap the other phone, and they accept. The two phones need no network.
+- **With the code**, when both are on the same Wi-Fi. The other phone scans it first,
+  and a page opens that your own phone serves. Touch that screen once the cloth is
+  off yours: it falls out of your fingers, hangs itself up there, and is woven while
+  the app comes over.
+
+What Android asks after that cannot be left out, and the app or the page goes through
+it: it wants to be allowed, once, to install an app from outside a store. Samsung's
+Auto Blocker has to be off for the moment.
 
 Two things to know before you hand it to people:
 

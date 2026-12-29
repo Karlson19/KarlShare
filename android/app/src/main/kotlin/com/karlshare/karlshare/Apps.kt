@@ -1,7 +1,10 @@
 package com.karlshare.karlshare
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -52,7 +55,43 @@ class Apps(private val context: Context) {
         val own = context.applicationInfo
         if (!own.splitSourceDirs.isNullOrEmpty()) return null
         val apk = File(own.sourceDir)
-        return mapOf("path" to apk.path, "size" to apk.length(), "modified" to apk.lastModified())
+        return mapOf(
+            "path" to apk.path,
+            "size" to apk.length(),
+            "modified" to apk.lastModified(),
+            "quick" to (quickShare() != null),
+        )
+    }
+
+    private fun handOver() = Intent(Intent.ACTION_SEND).setType(SelfProvider.APK)
+
+    /** Quick Share on this phone: Samsung's own, or the one Google brings. */
+    private fun quickShare(): ComponentName? {
+        val takers = packages.queryIntentActivities(handOver(), 0).map { it.activityInfo }.filter { it.exported }
+        val quick = takers.find { it.packageName == SAMSUNG }
+            ?: takers.find { it.packageName == GOOGLE && it.name.contains("nearby", ignoreCase = true) }
+        return quick?.let { ComponentName(it.packageName, it.name) }
+    }
+
+    /**
+     * Opens Quick Share with KarlShare in it. It connects the two phones by
+     * itself, with no network, and the person picks the other one there.
+     */
+    fun giveAway(from: Context): Boolean {
+        val quick = quickShare() ?: return false
+        val apk = SelfProvider.uri(context)
+        // It may go on reading after its own screen has closed.
+        context.grantUriPermission(quick.packageName, apk, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        from.startActivity(
+            handOver().setComponent(quick)
+                .putExtra(Intent.EXTRA_STREAM, apk)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .apply {
+                    clipData = ClipData.newRawUri("KarlShare", apk)
+                    if (from !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+        )
+        return true
     }
 
     fun icon(id: String): ByteArray {
@@ -117,5 +156,10 @@ class Apps(private val context: Context) {
             session.commit(answer.intentSender)
         }
         return true
+    }
+
+    private companion object {
+        const val SAMSUNG = "com.samsung.android.app.sharelive"
+        const val GOOGLE = "com.google.android.gms"
     }
 }

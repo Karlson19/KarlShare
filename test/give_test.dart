@@ -8,7 +8,9 @@ import 'package:karlshare/design/drape.dart';
 import 'package:karlshare/design/loose.dart';
 import 'package:karlshare/screens/door.dart';
 import 'package:karlshare/screens/give.dart';
+import 'package:karlshare/screens/give_quick.dart';
 import 'package:karlshare_engine/karlshare_engine.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'scenes.dart';
 
@@ -318,6 +320,130 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(DoorPage), findsOne);
       expect([for (final i in ks.offered) i.name], ['a.jpg']);
+      await leave(tester);
+    });
+  });
+
+  group('through Quick Share', () {
+    late Ks ks;
+    var opened = 0;
+
+    Future<void> open(WidgetTester tester, {bool opens = true}) async {
+      opened = 0;
+      await show(
+        tester,
+        (
+          'quick',
+          (k) {
+            ks = k
+              ..quick.value = true
+              ..giveAway = () async {
+                opened++;
+                return opens;
+              };
+            return const QuickGivePage();
+          },
+        ),
+        const Size(375, 1000),
+        os: 'android',
+        frames: 60,
+      );
+    }
+
+    Future<void> comesBack(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await _settle(tester);
+    }
+
+    testWidgets('pulled off, it goes in there', (tester) async {
+      await open(tester);
+      expect(find.text('Pull it off'), findsOne);
+      final at = tester.getCenter(find.byType(LooseCloth));
+      final finger = await tester.startGesture(at);
+      for (var i = 0; i < 40; i++) {
+        await finger.moveBy(const Offset(0, 6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(opened, 0, reason: 'it is still on the glass');
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opened, 0, reason: 'it goes up into the hand first');
+      await _settle(tester);
+      expect(opened, 1);
+      expect(find.text('Pick their phone'), findsOne);
+
+      await comesBack(tester);
+      expect(find.text('Their turn now'), findsOne);
+      expect(find.text('Tap Accept'), findsOne);
+      // Leaving and coming back later changes nothing.
+      await comesBack(tester);
+      expect(find.text('Their turn now'), findsOne);
+
+      await tester.tap(find.text('Give it again'));
+      await _settle(tester);
+      expect(find.text('Pull it off'), findsOne);
+      expect(opened, 1);
+      await leave(tester);
+    });
+
+    testWidgets('another app in between is not Quick Share', (tester) async {
+      await open(tester);
+      await comesBack(tester);
+      expect(find.text('Pull it off'), findsOne);
+      await leave(tester);
+    });
+
+    testWidgets('when it does not open, it says what to do', (tester) async {
+      await open(tester, opens: false);
+      await tester.tap(find.text('Pick it up'));
+      await _settle(tester);
+      expect(opened, 1);
+      expect(find.text('Quick Share did not open'), findsOne);
+      await comesBack(tester);
+      expect(find.text('Quick Share did not open'), findsOne);
+      await tester.tap(find.text('Pick it up'));
+      await tester.pump();
+      expect(find.text('Pick their phone'), findsOne);
+      // Put back before it opened.
+      await tester.tap(find.text('Put it back'));
+      await _settle(tester);
+      expect(opened, 1);
+      expect(find.text('Pull it off'), findsOne);
+      await leave(tester);
+    });
+
+    testWidgets('the code is one tap away, and only then is it open', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.byType(GivePage, skipOffstage: false), findsNothing);
+      await tester.tap(find.text('Show the code'));
+      await _settle(tester);
+      expect(find.byType(GivePage), findsOne);
+      await leave(tester);
+    });
+
+    testWidgets('it is the way that opens, where there is one', (tester) async {
+      await open(tester);
+      final context = tester.element(find.byType(QuickGivePage));
+      openGive(context);
+      await _settle(tester);
+      expect(find.byType(QuickGivePage), findsOne);
+      Navigator.of(context).pop();
+      await _settle(tester);
+      ks.quick.value = false;
+      openGive(context);
+      await _settle(tester);
+      expect(find.byType(GivePage), findsOne);
       await leave(tester);
     });
   });

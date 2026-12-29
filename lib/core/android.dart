@@ -131,16 +131,23 @@ class Android {
   ];
 
   /// KarlShare itself, to give to a phone that does not have it.
-  Future<SourceItem?> self() async {
+  /// [quick] when this phone has Quick Share to hand it over with.
+  Future<({SourceItem app, bool quick})?> self() async {
     final m = await _ask<Map<Object?, Object?>>('self');
     if (m == null) return null;
-    return SourceItem(
-      location: m['path']! as String,
-      name: 'KarlShare.apk',
-      size: m['size']! as int,
-      modified: m['modified']! as int,
+    return (
+      app: SourceItem(
+        location: m['path']! as String,
+        name: 'KarlShare.apk',
+        size: m['size']! as int,
+        modified: m['modified']! as int,
+      ),
+      quick: m['quick'] == true,
     );
   }
+
+  /// Opens Quick Share with KarlShare in it. False when it did not open.
+  Future<bool> giveAway() async => await _ask<bool>('giveAway') ?? false;
 
   Future<Uint8List?> appIcon(String id) => _ask('appIcon', id);
   Future<bool> install(List<String> apks) async =>

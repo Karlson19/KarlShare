@@ -554,6 +554,17 @@ class Ks with WidgetsBindingObserver {
     return s.isGranted;
   }
 
+  /// Android keeps photos and videos apart, though it asks about both at once.
+  /// Whoever has allowed all of one is not asked again for the other, but it
+  /// has to be asked for: until then it looks as if there were none.
+  Future<void> seeBothKinds() async {
+    if (!isAndroid || androidVersion < 33) return;
+    final photos = await Permission.photos.isGranted;
+    final videos = await Permission.videos.isGranted;
+    if (photos == videos) return;
+    await (photos ? Permission.videos : Permission.photos).request();
+  }
+
   /// Asked for when it first matters. A "no" changes nothing but the
   /// notification.
   Future<void> _mayNotify() async {
@@ -628,9 +639,17 @@ class Ks with WidgetsBindingObserver {
   /// a computer has it when it was put next to the app.
   final app = ValueNotifier<SourceItem?>(null);
 
+  /// This phone has Quick Share, which reaches another one without a network.
+  final quick = ValueNotifier(false);
+
+  /// Opens it with KarlShare inside. False when it did not open.
+  Future<bool> Function() giveAway = Android.instance.giveAway;
+
   Future<void> _findApp() async {
     if (Platform.isAndroid) {
-      app.value = await Android.instance.self();
+      final own = await Android.instance.self();
+      quick.value = own?.quick ?? false;
+      app.value = own?.app;
       return;
     }
     final slash = Platform.pathSeparator;

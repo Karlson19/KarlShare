@@ -330,10 +330,19 @@ mixin _Library<T extends StatefulWidget> on State<T> {
     unawaited(load());
   }
 
+  /// Photos and videos are one question. Asked for alone, the first would keep
+  /// Android from ever asking for the other.
+  RequestType get _asked =>
+      kind == RequestType.audio ? kind : RequestType.common;
+
   Future<void> load() async {
+    if (kind != RequestType.audio) await context.ks.seeBothKinds();
     final got = await PhotoManager.requestPermissionExtend(
       requestOption: PermissionRequestOption(
-        androidPermission: AndroidPermission(type: kind, mediaLocation: false),
+        androidPermission: AndroidPermission(
+          type: _asked,
+          mediaLocation: false,
+        ),
       ),
     );
     if (!mounted) return;
@@ -352,6 +361,11 @@ mixin _Library<T extends StatefulWidget> on State<T> {
       await next();
     }
     if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> allowMore() async {
+    await PhotoManager.presentLimited(type: _asked);
+    await load();
   }
 
   bool _reading = false;
@@ -382,6 +396,15 @@ mixin _Library<T extends StatefulWidget> on State<T> {
             await PhotoManager.openSetting();
           },
         ),
+      );
+    }
+    if (assets.isEmpty && access == PermissionState.limited) {
+      return Blank(
+        title: 'You have not allowed any $what yet',
+        help:
+            'Your phone shows KarlShare only what you picked. Pick some $what, '
+            'or allow all of them.',
+        action: KsButton('Allow more', onPressed: allowMore),
       );
     }
     if (assets.isEmpty) {
@@ -448,10 +471,7 @@ class _MediaTabState extends State<_MediaTab> with _Library {
                   'Allow more',
                   kind: Kind.tone,
                   height: 40,
-                  onPressed: () async {
-                    await PhotoManager.presentLimited();
-                    await load();
-                  },
+                  onPressed: allowMore,
                 ),
               ),
             ),

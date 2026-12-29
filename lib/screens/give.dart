@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:karlshare_engine/karlshare_engine.dart';
@@ -8,17 +7,25 @@ import 'package:material_ui/material_ui.dart';
 import '../core/ks.dart';
 import '../core/needs.dart';
 import '../core/words.dart';
-import '../design/hanging.dart';
-import '../design/loose.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
 import 'code.dart';
 import 'door.dart';
+import 'give_quick.dart';
+import 'pull.dart';
 import 'ready.dart';
 import 'scan.dart';
 
-/// Gives KarlShare itself to an Android phone that does not have it.
-Future<void> openGive(BuildContext context) async {
+/// Gives KarlShare itself to an Android phone that does not have it. Through
+/// Quick Share where there is one, because that needs no network at all.
+Future<void> openGive(BuildContext context) => context.ks.quick.value
+    ? Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const QuickGivePage()))
+    : openLanding(context);
+
+/// The other way: it lands on their screen, through the network both are on.
+Future<void> openLanding(BuildContext context) async {
   Widget page(BuildContext _) => const GivePage();
   await (MakesWifi.isNeeded(context.ks)
       ? whenReady<void>(context, Purpose.host, page)
@@ -261,79 +268,12 @@ class _GivePageState extends State<GivePage> with MakesWifi {
 
   // ---- the cloth ------------------------------------------------------------
 
-  Widget _byHand(BuildContext context, DoorView door, List<GuestView> phones) {
-    final d = context.dyes, wide = context.isWide;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final width = min(wide ? 420.0 : 300.0, box.maxWidth - 72);
-        final height = min(width * 1.2, box.maxHeight * (wide ? .66 : .48));
-        final cloth = SizedBox(
-          height: height + 32,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Semantics(
-              button: !_held,
-              label: _held ? 'The rod is empty' : 'KarlShare, on its rod',
-              onTap: _held ? null : _take,
-              excludeSemantics: true,
-              child: LooseCloth(
-                ks.me.value?.id ?? '',
-                width: width,
-                height: height,
-                away: _held,
-                onTaken: _take,
-              ),
-            ),
-          ),
-        );
-        final words = _words(context, door, phones);
-        return UnderBars(
-          bottom: d.field,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: wide ? 40 : 12,
-              bottom: 24 + MediaQuery.paddingOf(context).bottom,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Rod(),
-                if (wide)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(width: 460, child: cloth),
-                            const SizedBox(width: 72),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 72),
-                                child: words,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else ...[
-                  cloth,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: words,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget _byHand(BuildContext context, DoorView door, List<GuestView> phones) =>
+      PullOff(
+        away: _held,
+        onTaken: _take,
+        words: _words(context, door, phones),
+      );
 
   List<Parcel> _movedBy(GuestView g) => [
     for (final p in ks.parcels.value)

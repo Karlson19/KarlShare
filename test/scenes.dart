@@ -16,6 +16,7 @@ import 'package:karlshare/design/theme.dart';
 import 'package:karlshare/design/weave.dart';
 import 'package:karlshare/screens/door.dart';
 import 'package:karlshare/screens/give.dart';
+import 'package:karlshare/screens/give_quick.dart';
 import 'package:karlshare/screens/history.dart';
 import 'package:karlshare/screens/home.dart';
 import 'package:karlshare/screens/line.dart';
@@ -541,6 +542,9 @@ final List<Scene> scenes = [
     },
   ),
   ('door_offline', (ks) => door(ks, addresses: const [])),
+  ('give_quick', (ks) => const QuickGivePage()),
+  ('give_quick_hand', (ks) => const QuickGivePage(start: Giving.hand)),
+  ('give_quick_theirs', (ks) => const QuickGivePage(start: Giving.theirs)),
   ('give_code', (ks) => give(ks, isHere: false)),
   (
     'give_join',

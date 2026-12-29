@@ -34,7 +34,7 @@ motion. This file holds the measurements that repeat.
   the row. Headline and line under it keep their height, so the code never moves while
   someone aims at it. Nothing opens over it by itself, except a question from another
   KarlShare. Several batches from one device: the row adds them up, a tap lists them.
-- **A cloth to pull off** (`LooseCloth`): 22 of slack before the first ring lets go, off
+- **A cloth to pull off** (`PullOff`, with `LooseCloth` in it): 22 of slack before the first ring lets go, off
   the rod after 150. Pulled off, it is drawn above everything and takes no touch. Each
   step has a button too, and with reduced motion a tap does it.
 - **The page in the browser** (`assets/web`): the same measurements in CSS. Buttons

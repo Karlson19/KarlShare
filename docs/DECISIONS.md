@@ -58,6 +58,13 @@ skipped when nothing is missing. *Turned down:* asking for everything at the fir
 start, because people say no to what they do not understand yet, and Android stops
 asking after the second no.
 
+**Photos and videos are asked for together.** Android keeps two permissions behind one
+question. Asked for alone, the first is answered, the gallery library then sees that
+something is allowed and never asks for the second, and the other tab says there is
+nothing on the phone. Phones that were asked the old way get the missing half when the
+tab is opened. Where somebody allowed only some, an empty tab says that, and not that
+there are none.
+
 **The phone's own hotspot counts as a network.** Devices on it are reached already,
 so there is no Wi-Fi to make. On many phones the Wi-Fi switch is off meanwhile, and
 turning it on would end the hotspot. Android tells apps nothing about it, so the app
@@ -151,6 +158,15 @@ that it was touched, and the engine is what they share. *Turned down:* knocking 
 phones together and watching with the camera, because a browser on a local address
 gets neither. *Turned down:* NFC, because Android removed Beam and many phones here do
 not have it. Whoever cannot or does not want to pull has a button for each step.
+
+**Quick Share first, the code second.** The landing needs both phones on one network,
+and joining somebody's hotspot is just what a person without the app does not want to
+do. A phone with nothing of ours on it can be reached without a network by one thing
+only: Quick Share, which Google and Samsung put there. So the same pull opens it with
+our APK inside. The price is that nothing can be shown on the other screen, and that
+Quick Share does not say how it went, so ours only says what they do next. *Turned
+down:* hiding the code away. Where both phones are on the same Wi-Fi, the landing is
+the better show.
 
 **A computer hands it on only if it has it.** A phone always has its own APK. A
 computer needs one next to it, and never fetches one: that would be the data this is

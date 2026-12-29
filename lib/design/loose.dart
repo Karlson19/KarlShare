@@ -93,7 +93,7 @@ class _LooseClothState extends State<LooseCloth>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _drop();
+    widget.away ? _lift = 1 : _drop();
   }
 
   @override

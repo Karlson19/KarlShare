@@ -90,6 +90,14 @@
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="false"/>
 
+        <!-- KarlShare itself, for Quick Share to hand on. Closed to everyone who
+             was not given leave to read it. -->
+        <provider
+            android:name=".SelfProvider"
+            android:authorities="${applicationId}.self"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>
@@ -109,6 +117,11 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:mimeType="*/*"/>
+        </intent>
+        <!-- Finding Quick Share -->
+        <intent>
+            <action android:name="android.intent.action.SEND"/>
+            <data android:mimeType="application/vnd.android.package-archive"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
