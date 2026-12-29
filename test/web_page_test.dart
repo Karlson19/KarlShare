@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:karlshare/app.dart';
 import 'package:karlshare/core/android.dart';
 import 'package:karlshare/core/ks.dart';
 import 'package:karlshare/core/needs.dart';
@@ -241,6 +242,189 @@ void main() {
     expect(find.byType(DoorPage), findsOne);
     expect(ks.offered.last.name, 'more.jpg');
     expect(ks.offered, hasLength(9 + 1));
+    await leave(tester);
+  });
+
+  testWidgets('nothing covers the code while they send', (tester) async {
+    Ks.os = 'android';
+    tester.view
+      ..physicalSize = const Size(375, 812)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final felt = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+        return null;
+      },
+    );
+    final ks = (await tester.runAsync(madeUp))!;
+    await tester.pumpWidget(KarlShareApp(ks));
+    await _settle(tester);
+
+    void sends(String id, TransferState state, double done) => transfer(
+      ks,
+      state,
+      id: id,
+      done: done,
+      files: 3,
+      outgoing: false,
+      peer: iPhone,
+      viaBrowser: true,
+    );
+    openDoor(tester.element(find.byType(Navigator).last), const []);
+    door(
+      ks,
+      files: 0,
+      guests: [GuestView(id: iPhone.id, name: 'iPhone', os: 'ios', here: true)],
+    );
+    await _settle(tester);
+    expect(find.text('Has the page open'), findsOne);
+
+    sends('a', TransferState.active, .43);
+    await _settle(tester);
+    expect(find.byType(DoorPage).hitTestable(), findsOne);
+    expect(find.byType(TransferPage), findsNothing);
+    expect(find.text('Sending you 3 files, 43%'), findsOne);
+
+    felt.clear();
+    sends('a', TransferState.completed, 1);
+    await _settle(tester);
+    expect(find.byType(TransferPage), findsNothing);
+    expect(find.text('Sent you 3 files'), findsOne);
+    expect(felt, ['HapticFeedbackType.heavyImpact']);
+
+    // One look at them and back does not take the line away.
+    await tester.ensureVisible(find.text('Sent you 3 files'));
+    await _settle(tester);
+    await tester.tap(find.text('Sent you 3 files'));
+    await _settle(tester);
+    expect(find.text('Received'), findsOne);
+    await tester.tap(find.byTooltip('Close'));
+    await _settle(tester);
+    expect(find.byType(TransferPage), findsNothing);
+    expect(find.text('Sent you 3 files'), findsOne);
+
+    // A second time from the same phone is on the same line.
+    sends('b', TransferState.completed, 1);
+    await _settle(tester);
+    expect(find.text('Sent you 6 files'), findsOne);
+    await tester.tap(find.text('Sent you 6 files'));
+    await _settle(tester);
+    expect(find.text('Sent you 3 files'), findsNWidgets(2));
+    await tester.tap(find.text('Sent you 3 files').first);
+    await _settle(tester);
+    expect(find.byType(TransferPage), findsOne);
+    await tester.tap(find.byTooltip('Close'));
+    await _settle(tester);
+
+    // Someone with KarlShare still gets an answer at once.
+    transfer(ks, TransferState.asking, id: 'c', outgoing: false);
+    await _settle(tester);
+    expect(find.text('Accept'), findsOne);
+    ks.onEvent(const TransferRemoved('c'));
+    await leave(tester);
+  });
+
+  testWidgets('without the code on screen, what comes in is shown', (
+    tester,
+  ) async {
+    Ks.os = 'android';
+    final ks = (await tester.runAsync(madeUp))!;
+    await tester.pumpWidget(KarlShareApp(ks));
+    await _settle(tester);
+    transfer(
+      ks,
+      TransferState.active,
+      done: .1,
+      outgoing: false,
+      peer: iPhone,
+      viaBrowser: true,
+    );
+    await _settle(tester);
+    expect(find.byType(TransferPage), findsOne);
+    await leave(tester);
+  });
+
+  testWidgets('each has one line, and it says what they did', (tester) async {
+    await show(
+      tester,
+      ('door', busyDoor),
+      const Size(375, 1600),
+      os: 'android',
+      frames: 40,
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(find.text('3 are here'), findsOne);
+    expect(find.text('Sending you 6 files, 72%'), findsOne);
+    expect(find.text('Sent you 6 files, has 3 of yours'), findsOne);
+    expect(find.text('Saving 3 files, 43%'), findsOne);
+    expect(find.text('Has 1 file of yours'), findsOne);
+    // The newest first, and who has left last.
+    final order = ['iPhone 3', 'iPhone 2', 'iPhone', 'iPad'];
+    expect(order.map(top), orderedEquals(order.map(top).toList()..sort()));
+    await leave(tester);
+
+    // Nobody needs to know who looked in and left again.
+    await show(
+      tester,
+      (
+        'door',
+        (ks) => door(
+          ks,
+          guests: const [
+            GuestView(id: 'x', name: 'iPad', os: 'ios', here: false),
+          ],
+        ),
+      ),
+      const Size(375, 1600),
+      os: 'android',
+      frames: 20,
+    );
+    expect(find.text('iPad'), findsNothing);
+    expect(find.text('Scan this with the iPhone'), findsOne);
+    await leave(tester);
+  });
+
+  testWidgets('says when there is no room for what they send', (tester) async {
+    late Ks ks;
+    void sends(TransferState state, double done, [Problem? problem]) =>
+        transfer(
+          ks,
+          state,
+          done: done,
+          files: 3,
+          outgoing: false,
+          peer: iPhone,
+          problem: problem,
+          viaBrowser: true,
+        );
+    await show(
+      tester,
+      (
+        'door',
+        (k) {
+          ks = k;
+          sends(TransferState.failed, .43, Problem.storageFull);
+          return door(
+            k,
+            guests: [
+              GuestView(id: iPhone.id, name: 'iPhone', os: 'ios', here: true),
+            ],
+          );
+        },
+      ),
+      const Size(375, 1200),
+      os: 'android',
+      frames: 20,
+    );
+    final full = troubleOf(ks.parcels.value.single.view).title;
+    expect(find.text(full), findsOne);
+
+    sends(TransferState.cancelled, 0);
+    await _settle(tester);
+    expect(find.text('Stopped, nothing arrived'), findsOne);
     await leave(tester);
   });
 }

@@ -240,7 +240,10 @@ class Ks with WidgetsBindingObserver {
             );
       case DoorChanged():
         door.value = e.door;
-        if (e.door == null) tidy();
+        if (e.door == null) {
+          _clearDoor();
+          tidy();
+        }
       case WantPicture():
         smallPicture(e.item).then((b) => send(PictureReady(e.request, b)));
       case FilesSaved():
@@ -305,8 +308,12 @@ class Ks with WidgetsBindingObserver {
     _keepAwake();
   }
 
+  /// It is on the screen with the code. Nothing may cover that one: the next
+  /// person is about to scan it.
+  bool isAtDoor(Parcel p) => _doorOpen && p.view.viaBrowser;
+
   void _show(Parcel p) {
-    if (p.shown && !p.needsAnswer) return;
+    if (isAtDoor(p) || (p.shown && !p.needsAnswer)) return;
     p.shown = true;
     onShow?.call(p);
   }
@@ -411,7 +418,7 @@ class Ks with WidgetsBindingObserver {
       if (items.isNotEmpty) shared.value = items;
     } else if (m['open'] case final String id) {
       for (final p in parcels.value) {
-        if (p.id == id) {
+        if (p.id == id && !isAtDoor(p)) {
           p.shown = true;
           onShow?.call(p);
         }
@@ -651,11 +658,16 @@ class Ks with WidgetsBindingObserver {
     _doorOpen = false;
     offered = const [];
     send(const CloseDoor());
+    _clearDoor();
+    _keepAwake();
+    tidy();
+  }
+
+  /// Until then the screen says what each of them took and sent.
+  void _clearDoor() {
     for (final p in parcels.value) {
       if (p.view.viaBrowser && p.view.state.isFinal) dismiss(p);
     }
-    _keepAwake();
-    tidy();
   }
 }
 

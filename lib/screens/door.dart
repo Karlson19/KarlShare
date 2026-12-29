@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:karlshare_engine/karlshare_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,6 +55,7 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
   void initState() {
     super.initState();
     ks.openDoor(widget.items);
+    ks.parcels.addListener(_feel);
     makeIfNeeded();
   }
 
@@ -66,8 +68,24 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
   @override
   void dispose() {
     _route = null;
+    ks.parcels.removeListener(_feel);
     ks.closeDoor();
     super.dispose();
+  }
+
+  final _felt = <String>{};
+
+  /// No other screen opens when something has arrived, so the hand is told.
+  void _feel() {
+    for (final p in ks.parcels.value) {
+      final v = p.view, state = v.state;
+      final arrived = state == TransferState.completed;
+      if (!v.viaBrowser || v.outgoing) continue;
+      if (!arrived && state != TransferState.failed) continue;
+      if (!_felt.add('${p.id} ${state.name}')) continue;
+      if (_route?.isCurrent != true) continue;
+      arrived ? HapticFeedback.heavyImpact() : HapticFeedback.vibrate();
+    }
   }
 
   Future<void> _add() async {
@@ -127,15 +145,12 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
     final n = door?.fileCount ?? ks.offered.length;
     final what = '${count(n, 'file')}, ${sizeText(door?.totalBytes ?? 0)}';
     if (here.isNotEmpty) {
-      final (they, are) = here.length == 1
-          ? ('It', 'it is')
-          : ('They', 'they are');
+      final one = here.length == 1;
       return (
-        here.length == 1
-            ? '${here.first.name} is here'
-            : '${here.length} devices are here',
-        '$they can ${n > 0 ? 'save your ${count(n, 'file')} and send some back' : 'send you files now'}. '
-            'Keep this open until $are done.',
+        // Both fit on one line, so the code stays where it is for the next one.
+        one ? '${here.first.name} is here' : '${here.length} are here',
+        '${one ? 'It' : 'They'} can ${n > 0 ? 'save or send' : 'send you files'} '
+            'now. Keep this open: others can scan it too.',
       );
     }
     if (joining) {
@@ -193,14 +208,19 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
     final support = Type.support.copyWith(color: d.onField2);
     final strong = Type.name.copyWith(color: d.onField);
     final hosted = ks.hosted.value;
-    final guests = door?.guests ?? const <GuestView>[];
+    final guests = _guests(door);
     return [
       if (problem case final problem?) ...[
         WifiTrouble(problem, onRetry: makeWifi),
         const SizedBox(height: 20),
       ],
-      for (final g in guests)
-        _Guest(g, _parcelOf(g), offers: (door?.fileCount ?? 0) > 0),
+      for (final (g, moved) in guests)
+        _Guest(
+          g,
+          moved,
+          offers: (door?.fileCount ?? 0) > 0,
+          key: ValueKey(g.id),
+        ),
       if (guests.isNotEmpty) const SizedBox(height: 16),
       Wrap(
         spacing: 10,
@@ -262,73 +282,192 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
     ];
   }
 
-  /// What it is doing now, or else what it took.
-  Parcel? _parcelOf(GuestView g) {
-    Parcel? took;
-    for (final p in ks.parcels.value) {
-      if (p.view.peerId != g.id) continue;
-      if (p.view.state.isLive) return p;
-      if (p.view.outgoing) took ??= p;
-    }
-    return took;
+  /// Everyone with what they took and sent. The newest is next to the code:
+  /// whoever has just scanned it looks there. Those who left are at the end,
+  /// and gone when nothing moved.
+  List<(GuestView, List<Parcel>)> _guests(DoorView? door) {
+    final all = [
+      for (final g in (door?.guests ?? const <GuestView>[]).reversed)
+        (
+          g,
+          [
+            for (final p in ks.parcels.value)
+              if (p.view.peerId == g.id && !_isNothing(p.view)) p,
+          ],
+        ),
+    ];
+    return [
+      ...all.where((x) => x.$1.here),
+      ...all.where((x) => !x.$1.here && x.$2.isNotEmpty),
+    ];
   }
+
+  /// It began to save something, and thought better of it.
+  static bool _isNothing(TransferView v) =>
+      v.outgoing && v.state.isFinal && v.doneFiles == 0;
 }
 
+/// One device that has the page open, and how far it is.
 class _Guest extends StatelessWidget {
-  const _Guest(this.guest, this.parcel, {required this.offers});
+  const _Guest(this.guest, this.moved, {super.key, required this.offers});
 
   final GuestView guest;
-  final Parcel? parcel;
+
+  /// Newest first.
+  final List<Parcel> moved;
   final bool offers;
 
   @override
-  Widget build(BuildContext context) {
-    final p = parcel, d = context.dyes;
-    if (p == null) return _row(context, _idle, d.onField2);
-    return ListenableBuilder(
-      listenable: p,
-      builder: (context, _) {
-        final v = p.view;
-        final files = count(v.fileCount, 'file');
-        final percent = '${(v.progress * 100).floor()}%';
-        return _row(
-          context,
-          switch (v.state) {
-            TransferState.active =>
-              '${v.outgoing ? 'Saving' : 'Sending you'} $files, $percent',
-            TransferState.paused => 'Paused at $percent',
-            TransferState.reconnecting => 'Its page is closed or asleep',
-            _ when v.outgoing && v.doneFiles > 0 =>
-              'Has ${count(v.doneFiles, 'file')} of yours',
-            _ => _idle,
-          },
-          d.onField2,
-          onTap: () => showParcel(context, p),
-        );
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge(moved),
+    builder: (context, _) {
+      final d = context.dyes;
+      final live = _first((s) => s.isLive);
+      final stuck = _first(
+        (s) => s == TransferState.failed || s == TransferState.interrupted,
+      );
+      final failed = live == null && stuck != null;
+      final row = KsRow(
+        pad: 0,
+        leading: Swatch(guest.id, size: 44, faded: !guest.here),
+        title: guest.name,
+        titleColor: d.onField,
+        support: live != null
+            ? _doing(live.view)
+            : failed
+            ? troubleOf(stuck.view).title
+            : _did(),
+        supportColor: failed ? d.fail : d.onField2,
+        trailing: moved.isEmpty
+            ? null
+            : Icon(Icons.chevron_right_rounded, color: d.onField2),
+        onTap: switch (moved) {
+          [] => null,
+          [final only] => () => showParcel(context, only),
+          _ => () => showGuest(context, guest, moved),
+        },
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Read out when it is over, and not at every percent.
+          Semantics(container: true, liveRegion: live == null, child: row),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Ease.out,
+            alignment: Alignment.topCenter,
+            child: live == null
+                ? const SizedBox(width: double.infinity)
+                : _strip(context, live.view),
+          ),
+        ],
+      );
+    },
+  );
+
+  Parcel? _first(bool Function(TransferState) fits) {
+    for (final p in moved) {
+      if (fits(p.view.state)) return p;
+    }
+    return null;
+  }
+
+  /// The same cloth as on the page of the one who is waiting for it.
+  Widget _strip(BuildContext context, TransferView v) => Padding(
+    padding: const EdgeInsets.only(top: 2, bottom: 10),
+    child: SizedBox(
+      height: 14,
+      child: Cloth(
+        id: v.outgoing ? context.ks.me.value?.id ?? '' : guest.id,
+        picture: v.picture,
+        strips: 1,
+        resting: v.state != TransferState.active,
+      ),
+    ),
+  );
+
+  static String _doing(TransferView v) {
+    final percent = '${(v.progress * 100).floor()}%';
+    return switch (v.state) {
+      TransferState.paused => 'Paused at $percent',
+      TransferState.reconnecting => 'Its page is closed or asleep',
+      _ =>
+        '${v.outgoing ? 'Saving' : 'Sending you'} '
+            '${count(v.fileCount, 'file')}, $percent',
+    };
+  }
+
+  String _did() {
+    final sent = moved.where((p) => !p.view.outgoing);
+    final gave = sent.fold(0, (n, p) => n + p.view.doneFiles);
+    final took = moved
+        .where((p) => p.view.outgoing)
+        .fold(0, (n, p) => n + p.view.doneFiles);
+    return switch ((gave, took)) {
+      (0, 0) when sent.isNotEmpty => 'Stopped, nothing arrived',
+      (0, 0) when offers => 'Is looking at your files',
+      (0, 0) => 'Has the page open',
+      (0, _) => 'Has ${count(took, 'file')} of yours',
+      (_, 0) when sent.length == 1 => _sentYou(sent.first.view),
+      (_, 0) => 'Sent you ${count(gave, 'file')}',
+      _ => 'Sent you ${count(gave, 'file')}, has $took of yours',
+    };
+  }
+}
+
+String _sentYou(TransferView v) => v.doneFiles < v.fileCount
+    ? 'Sent you ${v.doneFiles} of ${count(v.fileCount, 'file')}'
+    : 'Sent you ${count(v.doneFiles, 'file')}';
+
+/// All that one of them took and sent, when it was more than once.
+Future<void> showGuest(BuildContext context, GuestView g, List<Parcel> moved) =>
+    showPanel(context, _GuestSheet(g, moved));
+
+class _GuestSheet extends StatelessWidget {
+  const _GuestSheet(this.guest, this.moved);
+  final GuestView guest;
+  final List<Parcel> moved;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(guest.name, style: Type.big),
+          ),
+          for (final p in moved)
+            ListenableBuilder(
+              listenable: p,
+              builder: (context, _) => _row(context, p),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _row(BuildContext context, Parcel p) {
+    final v = p.view;
+    final over = v.state.isFinal;
+    return KsRow(
+      title: v.outgoing
+          ? '${over ? 'Has' : 'Is saving'} '
+                '${count(over ? v.doneFiles : v.fileCount, 'file')} of yours'
+          : over
+          ? _sentYou(v)
+          : 'Is sending you ${count(v.fileCount, 'file')}',
+      support: over
+          ? '${sizeText(v.doneBytes)}, ${clockText(v.startedAt)}'
+          : shortState(v),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.dyes.ink2),
+      onTap: () {
+        final navigator = Navigator.of(context)..pop();
+        showParcel(navigator.context, p);
       },
     );
   }
-
-  String get _idle => !guest.here
-      ? 'Left the page'
-      : offers
-      ? 'Is looking at your files'
-      : 'Has the page open';
-
-  Widget _row(
-    BuildContext context,
-    String support,
-    Color ink, {
-    VoidCallback? onTap,
-  }) => KsRow(
-    pad: 0,
-    leading: Swatch(guest.id, size: 44, faded: !guest.here),
-    title: guest.name,
-    titleColor: context.dyes.onField,
-    support: support,
-    trailing: onTap == null
-        ? null
-        : Icon(Icons.chevron_right_rounded, color: ink),
-    onTap: onTap,
-  );
 }

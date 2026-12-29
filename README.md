@@ -46,7 +46,8 @@ connect from its side instead.
 Choose files and tap **To an iPhone**, or **From an iPhone** under Receive. The iPhone
 points its camera at the code, and a page opens that your own device serves. It can
 save what you offer and send you anything back. Nothing goes over the internet, and
-several people can use the same code. It works for any device with a browser.
+several people can use the same code: it stays on your screen, with how far each of
+them is. It works for any device with a browser.
 
 With no Wi-Fi around, an Android phone makes one, and shows a code for joining it
 first.

@@ -247,11 +247,45 @@ DoorPage door(
 }
 
 final iPhone = person(23, 'iPhone', 'ios');
+
+/// In the order in which they came.
 final _phones = [
   GuestView(id: iPhone.id, name: 'iPhone', os: 'ios', here: true),
   GuestView(id: _id(27), name: 'iPhone 2', os: 'ios', here: true),
   GuestView(id: _id(28), name: 'iPad', os: 'ios', here: false),
+  GuestView(id: _id(29), name: 'iPhone 3', os: 'ios', here: true),
 ];
+
+/// Two are at it, one has sent twice and saved something, one has left.
+DoorPage busyDoor(Ks ks) {
+  Ks.os = 'android';
+  Parcel moves(
+    String id,
+    int phone,
+    TransferState state, {
+    double done = 1,
+    int files = 3,
+    bool outgoing = false,
+    Problem? problem,
+  }) => transfer(
+    ks,
+    state,
+    id: id,
+    done: done,
+    files: files,
+    outgoing: outgoing,
+    problem: problem,
+    peer: PeerView(id: _phones[phone].id, name: _phones[phone].name, os: 'ios'),
+    viaBrowser: true,
+  );
+  moves('saving', 0, TransferState.active, done: .43, outgoing: true);
+  moves('first', 1, TransferState.completed, files: 4);
+  moves('second', 1, TransferState.completed, files: 2);
+  moves('took', 1, TransferState.completed, outgoing: true);
+  moves('gone', 2, TransferState.completed, files: 1, outgoing: true);
+  moves('sending', 3, TransferState.active, done: .72, files: 6);
+  return door(ks, guests: _phones, missing: 2);
+}
 
 const _direct = Hosted(
   ssid: 'AndroidShare_4821',
@@ -431,27 +465,21 @@ final List<Scene> scenes = [
     },
   ),
   ('door_here', (ks) => door(ks, guests: _phones.take(1).toList())),
+  ('door_busy', busyDoor),
   (
-    'door_busy',
+    'door_full',
     (ks) {
-      Ks.os = 'android';
       transfer(
         ks,
-        TransferState.active,
+        TransferState.failed,
         done: .43,
         files: 3,
+        outgoing: false,
         peer: iPhone,
+        problem: Problem.storageFull,
         viaBrowser: true,
       );
-      transfer(
-        ks,
-        TransferState.completed,
-        done: 1,
-        id: 'two',
-        peer: person(27, 'iPhone 2', 'ios'),
-        viaBrowser: true,
-      );
-      return door(ks, guests: _phones, missing: 2);
+      return door(ks, guests: _phones.take(1).toList());
     },
   ),
   ('door_offline', (ks) => door(ks, addresses: const [])),
@@ -605,6 +633,17 @@ final List<Scene> scenes = [
   ('past', (ks) => PastPage(past().first)),
   ('settings', (ks) => const SettingsPage()),
   ('sheet_peer', (ks) => _Opened((c) => showPeer(c, people.first))),
+  (
+    'sheet_guest',
+    (ks) {
+      busyDoor(ks);
+      final by = [
+        for (final p in ks.parcels.value)
+          if (p.view.peerId == _phones[1].id || p.id == 'sending') p,
+      ];
+      return _Opened((c) => showGuest(c, _phones[1], by));
+    },
+  ),
   (
     'sheet_outdated',
     (ks) => _Opened(

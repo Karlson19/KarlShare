@@ -277,26 +277,8 @@ class _PeerClothState extends State<_PeerCloth> {
 }
 
 /// What can be done with one device, apart from sending to it.
-Future<void> showPeer(BuildContext context, PeerView p) => context.isWide
-    ? showDialog(
-        context: context,
-        builder: (_) => Dialog(
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: _PeerSheet(p),
-            ),
-          ),
-        ),
-      )
-    : showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => _PeerSheet(p),
-      );
+Future<void> showPeer(BuildContext context, PeerView p) =>
+    showPanel(context, _PeerSheet(p));
 
 class _PeerSheet extends StatelessWidget {
   const _PeerSheet(this.first);

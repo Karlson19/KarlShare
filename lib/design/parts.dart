@@ -179,6 +179,7 @@ class KsRow extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.titleColor,
+    this.supportColor,
     this.pad = 20,
   });
 
@@ -189,6 +190,7 @@ class KsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Color? titleColor;
+  final Color? supportColor;
   final double pad;
 
   @override
@@ -217,7 +219,9 @@ class KsRow extends StatelessWidget {
                       support!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Type.support.copyWith(color: d.ink2),
+                      style: Type.support.copyWith(
+                        color: supportColor ?? d.ink2,
+                      ),
                     ),
                 ],
               ),
@@ -231,6 +235,28 @@ class KsRow extends StatelessWidget {
     return InkWell(onTap: onTap, onLongPress: onLongPress, child: row);
   }
 }
+
+/// More about one thing: a sheet on a phone, a window on a wide screen.
+Future<void> showPanel(BuildContext context, Widget panel) => context.isWide
+    ? showDialog(
+        context: context,
+        builder: (_) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: panel,
+            ),
+          ),
+        ),
+      )
+    : showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => panel,
+      );
 
 /// What a row is about, where there is no picture of it.
 class Glyph extends StatelessWidget {

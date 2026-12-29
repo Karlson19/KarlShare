@@ -74,9 +74,10 @@ class _TransferPageState extends State<TransferPage> {
     _open.remove(_p.id);
     final v = _p.view;
     // One that stopped half way waits at home, to be carried on.
-    // The page keeps saying what each browser took, for as long as it is open.
-    final onPage = v.viaBrowser && v.outgoing && _ks.door.value != null;
-    if ((v.state.isFinal || v.doneBytes == 0) && !onPage) _ks.dismiss(_p);
+    // The screen with the code goes on saying what each browser did.
+    if ((v.state.isFinal || v.doneBytes == 0) && !_ks.isAtDoor(_p)) {
+      _ks.dismiss(_p);
+    }
     _ks.tidy();
     super.dispose();
   }
@@ -312,7 +313,7 @@ class _TransferPageState extends State<TransferPage> {
           TransferState.confirming:
         return [tone('Cancel', _cancel)];
       case TransferState.interrupted || TransferState.failed:
-        final retry = v.problem == null || _trouble(v).retry;
+        final retry = v.problem == null || troubleOf(v).retry;
         return [
           if (retry)
             KsButton(
@@ -349,7 +350,8 @@ class _TransferPageState extends State<TransferPage> {
   }
 }
 
-Trouble _trouble(TransferView v) => Trouble.of(
+/// What went wrong with it, in words.
+Trouble troubleOf(TransferView v) => Trouble.of(
   v.problem ?? Problem.connectionLost,
   peer: v.peerName,
   outgoing: v.outgoing,
@@ -545,7 +547,7 @@ class _Stage extends StatelessWidget {
             : 'The connection dropped. What has arrived is kept.',
       ),
       TransferState.interrupted ||
-      TransferState.failed => (_trouble(v).title, _trouble(v).help),
+      TransferState.failed => (troubleOf(v).title, troubleOf(v).help),
       TransferState.completed => (
         v.skippedFiles > 0
             ? '${v.doneFiles} of ${v.fileCount} arrived'
@@ -560,12 +562,12 @@ class _Stage extends StatelessWidget {
       ),
       TransferState.cancelled => (
         v.problem == Problem.codeMismatch
-            ? _trouble(v).title
+            ? troubleOf(v).title
             : v.problem == Problem.connectionLost
             ? '$who went away'
             : 'Stopped',
         v.problem == Problem.codeMismatch
-            ? _trouble(v).help
+            ? troubleOf(v).help
             : v.doneFiles > 0
             ? '${count(v.doneFiles, 'file')} arrived before it stopped.'
             : 'Nothing was kept.',
@@ -611,7 +613,7 @@ class _Stage extends StatelessWidget {
           if (v.problem != null) ...[
             const SizedBox(height: 16),
             Text(
-              '${_trouble(v).title}. ${_trouble(v).help}',
+              '${troubleOf(v).title}. ${troubleOf(v).help}',
               style: Type.label.copyWith(color: d.fail),
             ),
           ],

@@ -29,6 +29,11 @@ motion. This file holds the measurements that repeat.
   checked at 320 wide and with letters twice the size: `test/`.
 - **A code to scan** (`CodeWall`): the code hangs from the rod like a cloth, white in
   both themes, so a camera can read it. The headline says what to do with it.
+- **Who is at the code** (`_Guest` in `door.dart`): one row each, the newest next to the
+  code, who has left at the end. While files move, a strip of cloth 14 high grows under
+  the row. Headline and line under it keep their height, so the code never moves while
+  someone aims at it. Nothing opens over it by itself, except a question from another
+  KarlShare. Several batches from one device: the row adds them up, a tap lists them.
 - **The page in the browser** (`assets/web`): the same measurements in CSS. Buttons
   side by side when both fit, else one under the other, never wider than 560
   together. Tiles at least 100, gap 6, corner 12. Every control 44 or more. A

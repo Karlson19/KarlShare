@@ -136,6 +136,10 @@ whoever can scan it was shown it. Closing the screen ends it for everyone.
 
 **Several people, one code.** Each visitor gets a word of their own and is a line of
 their own on the screen, so one person can give the same photos to a whole family.
+The code stays on the screen while files move: the next one is waiting to scan it.
+Each line shows how far that visitor is, and one tap on it opens what they sent.
+*Turned down:* opening the transfer by itself, as between two KarlShares. It hid the
+code from the second person, and ten visitors left ten finished screens to close.
 
 **One ZIP for many files.** Safari saves one file for each tap. The page explains how
 to get the photos from the ZIP into Photos, and opens that help by itself. A single
