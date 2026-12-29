@@ -12,7 +12,8 @@ class MainFlutterWindow: NSWindow {
     self.backgroundColor = ground
     self.title = "KarlShare"
     self.contentMinSize = NSSize(width: 360, height: 560)
-    self.setContentSize(NSSize(width: 1240, height: 820))
+    let small = ProcessInfo.processInfo.environment["KS_SMALL"] != nil
+    self.setContentSize(small ? NSSize(width: 800, height: 600) : NSSize(width: 1240, height: 820))
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)

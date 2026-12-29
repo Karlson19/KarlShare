@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
+  build:
     runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
@@ -14,29 +14,44 @@ jobs:
         with:
           flutter-version: 3.50.3
           cache: true
-      - run: flutter build macos --release | tail -3
-      - name: Take the pictures
-        timeout-minutes: 7
-        run: |
-          snap() { perl -e 'alarm 10; exec @ARGV' screencapture -x "$1.png" || echo "no picture $1"; }
-          A=$(ls -d build/macos/Build/Products/Release/*.app)/Contents/MacOS; A="$A/$(ls $A | head -1)"; echo "$A"
-          look() {
-            echo "#### $1: without $2"
-            KS_OFF="$2" perl -e 'alarm 13; exec @ARGV' "$A" > $1.log 2>&1 &
-            for s in 1 2 3 4; do sleep 2.3; snap $1-$s; done
-            wait || true; grep -v "frame time" $1.log | head -14; sleep 2
-          }
-          look a opening,blur,mesh,layer,cloth
-          look b opening,blur,mesh,layer
-          look c opening,mesh,layer
-          look d opening,layer
-          look e opening
-          look f parting
-          look g nothing
-          ls -la *.png | awk '{print $5, $9}'
-          perl -e 'alarm 60; exec @ARGV' log show --last 5m --style compact --predicate 'eventMessage CONTAINS[c] "gpu" OR eventMessage CONTAINS "Metal"' | grep -iE "error|fault|reset|hang|exceed|invalid|fail" | cut -c1-230 | sort | uniq | head -30
+      - run: |
+          mkdir out
+          flutter build macos --release | tail -1
+          ditto -c -k --keepParent build/macos/Build/Products/Release/*.app out/ks.zip
+          cd "$RUNNER_TEMP"; flutter create --platforms macos --project-name plain plain > /dev/null; cd plain
+          perl -0pi -e 's/(self\.setFrame\(windowFrame, display: true\))/$1\n    if ProcessInfo.processInfo.environment["KS_SMALL"] == nil { self.setContentSize(NSSize(width: 1240, height: 820)); self.center() }/' macos/Runner/MainFlutterWindow.swift
+          grep -n setContentSize macos/Runner/MainFlutterWindow.swift
+          flutter build macos --release | tail -1
+          ditto -c -k --keepParent build/macos/Build/Products/Release/*.app "$GITHUB_WORKSPACE/out/plain.zip"
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
-          name: look
-          path: "*.png"
+          name: apps
+          path: out/*.zip
+  look:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: plain-big, app: plain }
+          - { what: ks-small, app: ks, small: "1" }
+          - { what: ks-blank-big, app: ks, off: app }
+          - { what: ks-big-few, app: ks, off: "opening,blur,mesh,layer,cloth" }
+    runs-on: macos-15-intel
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apps
+      - name: Look
+        timeout-minutes: 3
+        run: |
+          mkdir x; ditto -x -k ${{ matrix.app }}.zip x; A=$(ls -d x/*.app)/Contents/MacOS; A="$A/$(ls $A | head -1)"
+          if [ -n "${{ matrix.small }}" ]; then export KS_SMALL=1; fi
+          export KS_OFF="${{ matrix.off }}"
+          ( perl -e 'alarm 24; exec @ARGV' "$A" > app.log 2>&1 & )
+          for s in 1 2 3 4 5; do
+            sleep 4; perl -e 'alarm 8; exec @ARGV' screencapture -x $s.png || echo "no picture $s"
+            [ -f $s.png ] && sips -Z 640 -s format jpeg -s formatOptions 45 $s.png --out $s.jpg > /dev/null && echo "PIC $s $(base64 -i $s.jpg | tr -d '\n')"
+          done
+          grep -v "frame time" app.log | head -12

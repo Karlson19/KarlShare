@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'core/ks.dart';
+import 'design/off.dart';
 import 'screens/opening.dart';
 
 void main() {
@@ -14,6 +15,7 @@ void main() {
       'Onest',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  if (off('app')) return runApp(const ColoredBox(color: Color(0xFFABBDF4)));
   runApp(
     Opening<Ks>(
       start: Ks.start,
