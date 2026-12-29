@@ -103,14 +103,18 @@ final page = {
 void main() {
   useTempFolder();
 
-  Future<(Device, Browser)> open(List<File> files, {String? agent}) async {
+  Future<(Device, Browser)> open(
+    List<File> files, {
+    String? agent,
+    String? name,
+  }) async {
     final d = await Device.start('Ama');
     d.engine.handle(
       OpenDoor(
         page: page,
         items: [
           for (final f in files)
-            SourceItem(location: f.path, name: f.uri.pathSegments.last),
+            SourceItem(location: f.path, name: name ?? f.uri.pathSegments.last),
         ],
       ),
     );
@@ -128,7 +132,8 @@ void main() {
   group('taking', () {
     test('a file arrives whole, and the app sees who took it', () async {
       final bytes = noise(3 * blockSize + 77);
-      final (d, b) = await open([file('Ama ✓ "1".bin', bytes)]);
+      // Windows has no files with quotes, but the name can come from elsewhere.
+      final (d, b) = await open([file('a', bytes)], name: 'Ama ✓ "1".bin');
       expect(d.door!.link, startsWith('http://'));
       final hello = await b.enter();
       expect(hello['from'], 'Ama');
@@ -669,13 +674,15 @@ void main() {
   });
 
   test('it closes when the last one is done, and says so', () async {
-    final (d, b) = await open([file('a.bin', noise(40 * blockSize))]);
+    // Enough that it cannot be over before it is closed.
+    final bytes = Uint8List(200 * blockSize);
+    final (d, b) = await open([file('a.bin', bytes)]);
     await b.enter();
     final got = b.ask('GET', '${b.base}file/0/a');
     await d.until(() => (d.transfers.values.firstOrNull?.doneBytes ?? 0) > 0);
     d.engine.handle(const CloseDoor());
     expect(d.door, isNotNull);
-    expect((await got).bytes.length, 40 * blockSize);
+    expect((await got).bytes.length, bytes.length);
     await d.until(() => d.door == null);
     expect((await b.ask('GET', '${b.base}now')).status, 410);
     expect((await b.ask('GET', b.base)).status, 410);

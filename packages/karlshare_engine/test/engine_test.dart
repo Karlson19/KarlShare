@@ -769,7 +769,8 @@ void main() {
       expect(File('${b.inbox.path}/gone').existsSync(), isFalse);
       expect(File('${b.inbox.path}/edited').existsSync(), isFalse);
       expectClean(b);
-    });
+      // Windows deletes no file that is being sent.
+    }, testOn: '!windows');
 
     test('one we may not read is skipped', () async {
       final a = await Device.start('ama'), b = await Device.start('kofi');

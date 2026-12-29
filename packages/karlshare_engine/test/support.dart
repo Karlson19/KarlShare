@@ -34,7 +34,16 @@ void useTempFolder() {
       await w.close();
     }
     _wires.clear();
-    temp.deleteSync(recursive: true);
+    // Windows deletes nothing that is still open, and a file that was just being
+    // read is closed a moment later. One that stays open still fails here.
+    for (var tries = 0; ; tries++) {
+      try {
+        return temp.deleteSync(recursive: true);
+      } on FileSystemException {
+        if (!Platform.isWindows || tries == 50) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
   });
 }
 
