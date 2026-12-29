@@ -111,7 +111,7 @@ share.
 |---|---|---|---|
 | Linux | yes | yes | yes, on a virtual screen |
 | Android | yes | by transfers to and from Linux | on an emulator and one Samsung phone |
-| Windows | not tried yet | not yet | no |
+| Windows | yes | yes | installed and opened on a test machine |
 | macOS | not tried yet | not yet | no |
 | iPhone, iPad (the app) | not tried yet | not yet | no |
 | iPhone (the page) | needs nothing | yes | in Safari's engine on Linux, not on an iPhone yet |

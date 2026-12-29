@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -73,7 +73,7 @@ jobs:
           - name: windows
             os: windows-latest
           - name: macos
-            os: macos-15
+            os: macos-15-intel # Often free sooner, and the app is made for both kinds.
           # The oldest one there is, so that it also runs on older systems.
           - name: linux
             os: ubuntu-22.04
@@ -159,7 +159,7 @@ jobs:
         include:
           - os: ubuntu-latest
             build: apk --release --target-platform android-arm,android-arm64
-          - os: macos-latest
+          - os: macos-15-intel
             build: ios --release --no-codesign
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
