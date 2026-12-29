@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -237,11 +238,22 @@ void main() {
     test('pausing here makes the browser wait', () async {
       final (d, b) = await open([file('a.bin', noise(60 * blockSize))]);
       await b.enter();
-      final got = b.ask('GET', '${b.base}file/0/a');
+      final r = await b.client.openUrl('GET', b.at('${b.base}file/0/a'));
+      final a = await r.close();
+      var got = 0;
+      final all = Completer<void>();
+      // Reads nothing until the pause is there: a fast computer would have it
+      // all by then.
+      final reading = a.listen(
+        (c) => got += c.length,
+        onDone: all.complete,
+        onError: all.completeError,
+      )..pause();
       await d.until(() => (d.transfers.values.firstOrNull?.doneBytes ?? 0) > 0);
       final id = d.transfers.keys.single;
       d.engine.handle(Pause(id));
       await d.until(() => d.transfers[id]!.state == TransferState.paused);
+      reading.resume();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       final held = d.transfers[id]!.doneBytes;
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -249,7 +261,8 @@ void main() {
       expect(held, lessThan(60 * blockSize));
       expect((await b.now())['taking'], 'paused');
       d.engine.handle(Resume(id));
-      expect((await got).bytes.length, 60 * blockSize);
+      await all.future;
+      expect(got, 60 * blockSize);
     });
 
     test('all of it, as a zip that others can open', () async {
