@@ -45,6 +45,10 @@ android {
         }
     }
 
+    // Packed, the app is about half the size. It is handed from phone to phone,
+    // so that counts for more than the space it takes once it is installed.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {

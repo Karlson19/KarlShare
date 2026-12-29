@@ -3,7 +3,7 @@ description: "Send files of any size straight to a device nearby, at the full sp
 publish_to: none
 # Above 2020 for good: builds with --split-per-abi counted from there, and Android
 # never lets a lower number update a higher one.
-version: 2.0.0+2100
+version: 2.0.0+2101
 
 environment:
   sdk: ^3.11.1
