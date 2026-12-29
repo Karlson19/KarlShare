@@ -64,6 +64,15 @@ android {
     }
 }
 
+// A library brings code for Intel phones and Chromebooks, and KarlShare is not
+// built for those. They would take that as a sign, look for KarlShare there, and
+// close. Without it they run the code for ARM.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.jniLibs.excludes.addAll("lib/x86/*", "lib/x86_64/*")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
