@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/mark.dart';
+import '../design/off.dart';
 import '../design/theme.dart';
 
 /// The first second and a half. The system shows a white disc on our ground.
@@ -246,6 +247,8 @@ class _OpeningPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final leaving = part.value;
+    if (off('opening')) return;
+    if (off('parting') && leaving > 0) return;
     if (still) {
       // No travelling: it is there, and then it fades.
       canvas.saveLayer(

@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'drape.dart';
 import 'hanging.dart';
 import 'theme.dart';
+import 'off.dart';
 import 'weave.dart';
 
 /// A transfer, drawn as the cloth of the device it comes from: woven where
@@ -317,7 +318,7 @@ class _ClothPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final weave = this.weave;
-    if (weave == null || size.isEmpty) return;
+    if (weave == null || size.isEmpty || off('cloth')) return;
     final strips = look.strips;
     if (state._drape case final drape?) {
       paintDrape(

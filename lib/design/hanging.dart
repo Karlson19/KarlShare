@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'drape.dart';
 import 'theme.dart';
+import 'off.dart';
 import 'weave.dart';
 
 /// The cloth of one device, hanging. It drops when it first appears, moves
@@ -213,7 +214,7 @@ void paintDrape(
   final lean = drape.x(middle, last) - drape.width / 2;
   final bottom = drape.y(middle, last);
   // Off the rod it hangs in front of everything, too far to throw one.
-  if (shadow > 0) {
+  if (shadow > 0 && !off('blur')) {
     canvas.drawRect(
       Rect.fromLTRB(8 + lean * .5, 8, drape.width + 6 + lean * .8, bottom + 12),
       Paint()
@@ -237,7 +238,7 @@ void paintDrape(
       filterQuality: FilterQuality.medium,
     )
     ..isAntiAlias = true;
-  if (opacity < 1) {
+  if (opacity < 1 && !off('layer')) {
     canvas.saveLayer(
       // In a hand it can be anywhere.
       drape.isAway
@@ -246,8 +247,8 @@ void paintDrape(
       Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
     );
   }
-  canvas.drawVertices(mesh, BlendMode.modulate, paint);
-  if (opacity < 1) canvas.restore();
+  if (!off('mesh')) canvas.drawVertices(mesh, BlendMode.modulate, paint);
+  if (opacity < 1 && !off('layer')) canvas.restore();
   mesh.dispose();
 }
 
