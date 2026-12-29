@@ -58,6 +58,7 @@ Future<void> main() async {
     await say('T', t, ip, s.port, 'from T');
     await say('S', s, '$net.77', port, 'nobody there');
     await Future<void>.delayed(const Duration(seconds: 4));
+    await say('S', s, '$net.77', port, 'nobody there, again');
     await say('S', s, '$net.255', port, 'still there?');
     for (final x in [l1, l2, s, t]) {
       x?.close();
