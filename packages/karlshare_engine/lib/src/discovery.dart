@@ -106,6 +106,11 @@ class Discovery {
   RawDatagramSocket? _listener;
   final Map<String, RawDatagramSocket> _senders = {};
   final Map<String, _Seen> _seen = {};
+
+  /// Ways to reach everyone that did not work from an address. A Mac often
+  /// allows only the one with the network's own address, and each refusal costs
+  /// the socket, so they are left alone for a minute.
+  final Set<(String, InternetAddress)> _refused = {};
   Timer? _beat;
   int _beats = 0;
   bool _sweeping = false;
@@ -148,6 +153,8 @@ class Discovery {
         InternetAddress.anyIPv4,
         listenPort,
         reuseAddress: true,
+        // Elsewhere the line above is enough for two on one computer.
+        reusePort: Platform.isMacOS || Platform.isIOS,
       );
       if (_listener != null || _stopped) return l.close();
       _listener = l
@@ -207,6 +214,7 @@ class Discovery {
     addresses = now;
     for (final gone in _senders.keys.toSet().difference(now.toSet())) {
       _senders.remove(gone)?.close();
+      _refused.removeWhere((way) => way.$1 == gone);
     }
     await _listen();
     for (final a in now) {
@@ -269,6 +277,7 @@ class Discovery {
 
   void _onBeat() {
     _beats++;
+    if (_beats % 24 == 0) _refused.clear();
     _expire();
     if (_beats % 2 == 0) {
       unawaited(refresh());
@@ -345,9 +354,15 @@ class Discovery {
     final data = _visible ? _beacon(type) : _anonymousQuestion;
     if (!_visible && type != 'who') return;
     for (final MapEntry(key: address, value: s) in _senders.entries) {
+      final failed = <(String, InternetAddress)>[];
+      var sent = false;
       for (final to in [_everyone, ..._subnetBroadcasts(address), _group]) {
-        _sendTo(s, data, to);
+        final way = (address, to);
+        if (_refused.contains(way)) continue;
+        _sendTo(s, data, to) ? sent = true : failed.add(way);
       }
+      // When nothing goes out it is the network that is away, not the way.
+      if (sent) _refused.addAll(failed);
     }
   }
 
@@ -366,11 +381,12 @@ class Discovery {
     ];
   }
 
-  void _sendTo(RawDatagramSocket s, List<int> data, InternetAddress to) {
+  bool _sendTo(RawDatagramSocket s, List<int> data, InternetAddress to) {
     try {
-      s.send(data, to, listenPort);
+      return s.send(data, to, listenPort) > 0;
     } on SocketException {
       // Blocked by this network or this system. The other methods remain.
+      return false;
     }
   }
 
