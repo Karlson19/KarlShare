@@ -124,6 +124,7 @@ jobs:
         run: |
           hdiutil attach dist/karlshare-macos.dmg
           cp -R /Volumes/KarlShare/KarlShare.app /Applications/
+          caffeinate -d -u -t 60 & # The screen sleeps, and a picture of it is black.
           open /Applications/KarlShare.app
           sleep 20
           screencapture -x opened.png || true
