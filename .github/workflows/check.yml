@@ -88,7 +88,7 @@ jobs:
           - name: windows
             os: windows-latest
           - name: macos
-            os: macos-latest
+            os: macos-15
           # The oldest one there is, so that it also runs on older systems.
           - name: linux
             os: ubuntu-22.04
