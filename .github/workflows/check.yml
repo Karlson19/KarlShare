@@ -17,32 +17,42 @@ jobs:
           cache: true
       - run: dart packages/karlshare_engine/tool/probe.dart
   look:
-    runs-on: macos-15-intel
-    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: karlshare-macos
           run-id: 52569396460
           github-token: ${{ github.token }}
-      - run: |
-          hdiutil attach karlshare-macos.dmg
-          cp -R /Volumes/KarlShare/KarlShare.app /Applications/
-          ls -la /Applications/KarlShare.app/Contents/Resources | head
-          screencapture -x before.png; ls -la before.png
-          open /Applications/KarlShare.app
-          sleep 25
-          cat > w.swift <<'S'
-          import CoreGraphics
-          let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]]
-          for w in l where ((w["kCGWindowOwnerName"] as? String) ?? "").lowercased().contains("karlshare") { print(w["kCGWindowNumber"]!, w["kCGWindowIsOnscreen"] ?? "off", w["kCGWindowBounds"]!) }
-          for w in l where (w["kCGWindowLayer"] as? Int ?? 0) != 0 && (w["kCGWindowIsOnscreen"] as? Bool ?? false) { print("  over:", w["kCGWindowOwnerName"] ?? "?", w["kCGWindowLayer"]!, w["kCGWindowBounds"]!) }
-          S
-          swift w.swift | tee w.txt
-          for id in $(grep -v over w.txt | awk '{print $1}'); do screencapture -x -o -l $id window-$id.png || true; done
-          screencapture -x after.png; ls -la *.png
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - name: Build a plain sample
+        run: |
+          flutter create --platforms macos --project-name plain plain > /dev/null
+          cd plain && flutter build macos --release | tail -2
+      - name: Take the pictures
+        timeout-minutes: 5
+        run: |
+          snap() { perl -e 'alarm 15; exec @ARGV' screencapture -x "$1.png" || echo "no picture $1"; }
+          run() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          system_profiler SPDisplaysDataType || true
+          echo 'import Metal; print("metal device:", MTLCreateSystemDefaultDevice()?.name ?? "none", MTLCopyAllDevices().count)' > m.swift; run 60 swift m.swift || true
+          hdiutil attach karlshare-macos.dmg > /dev/null; cp -R /Volumes/KarlShare/KarlShare.app /Applications/
+          snap 0-before
+          P=$(ls -d plain/build/macos/Build/Products/Release/plain.app)
+          run 20 "$P/Contents/MacOS/plain" > plain.log 2>&1 & sleep 12; snap 1-plain; wait || true; sleep 3; snap 2-between
+          run 25 /Applications/KarlShare.app/Contents/MacOS/karlshare > ks.log 2>&1 & sleep 17; snap 3-karlshare; wait || true; sleep 3; snap 4-after
+          run 25 /Applications/KarlShare.app/Contents/MacOS/karlshare --no-enable-impeller > ks2.log 2>&1 & sleep 17; snap 5-karlshare-skia; wait || true
+          for f in plain ks ks2; do echo "== $f"; head -40 $f.log; done; ls -la *.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: look
+          name: look-${{ matrix.os }}
           path: "*.png"
