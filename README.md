@@ -9,6 +9,21 @@ between you. No internet, no account, no cable.
 
 <sub>Drawn by the app's own tests, with made-up names and speeds.</sub>
 
+## Get it
+
+| Your device | Download |
+|---|---|
+| Android 7 or later | [karlshare.apk](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare.apk) |
+| Windows 10 or 11 | [karlshare-windows-setup.exe](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-windows-setup.exe) |
+| Mac | [karlshare-macos.dmg](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-macos.dmg) |
+| Ubuntu, Mint, Debian | [karlshare-linux.deb](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-linux.deb) |
+| iPhone, iPad | nothing to install, see [below](#to-and-from-an-iphone-without-an-app) |
+
+Phones and computers warn about apps from outside a store. What they say and what to
+tap is in the [notes of the release](https://github.com/Karlson19/KarlShare/releases/latest).
+
+## What it does
+
 - **Any size.** A file goes from disk to disk in 1 MiB blocks and is never held in
   memory. An 8 GB file takes no more memory than a 2 GB one.
 - **It carries on.** If the connection drops, or an app is closed, the transfer
@@ -128,6 +143,11 @@ flutter build linux                     # needs libgtk-3-dev and ninja-build
 ```
 
 The first build compiles libsodium, so it takes a few minutes.
+
+`tool/release/linux.sh`, `macos.sh` and `windows.ps1` pack a build into `dist/`. For a
+release, make a draft with the signed `karlshare.apk` on it, then push its tag: the
+[Check workflow](.github/workflows/check.yml) builds the rest and adds it. Publishing
+the draft is left to you.
 
 The Android build is one file for all phones, because it is also what **Give
 KarlShare** hands on. With `--split-per-abi` it is smaller, but a copy may not run on
