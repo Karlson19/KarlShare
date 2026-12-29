@@ -9,6 +9,7 @@ import '../design/hanging.dart';
 import '../design/mark.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
+import 'give.dart';
 import 'line.dart';
 
 /// Kept equal to pubspec.yaml by a test.
@@ -100,6 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
           _ks.peers,
           _ks.history,
           _ks.me,
+          _ks.app,
         ]),
         builder: (context, _) {
           final known = [
@@ -254,6 +256,15 @@ class _SettingsPageState extends State<SettingsPage> {
                         onTap: _ks.history.all.isEmpty ? null : _clear,
                       ),
                       const _Head('About'),
+                      if (_ks.app.value != null)
+                        KsRow(
+                          title: 'Give KarlShare to someone',
+                          support:
+                              'From this device to their Android phone, '
+                              'without using data',
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => openGive(context),
+                        ),
                       KsRow(
                         leading: const MarkTile(),
                         title: 'KarlShare $appVersion',

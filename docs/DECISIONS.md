@@ -141,6 +141,21 @@ Each line shows how far that visitor is, and one tap on it opens what they sent.
 *Turned down:* opening the transfer by itself, as between two KarlShares. It hid the
 code from the second person, and ten visitors left ten finished screens to close.
 
+**Giving away the app by hand.** Somebody without KarlShare used to be the end of the
+story. The one thing every Android phone has is a camera and a browser, so the page
+hands over the app itself: the very file this phone runs, which costs no data. The
+gesture is the point of it. The cloth comes off one screen, is nowhere for a moment,
+and falls out of the same fingers on the next. No sensor sees a hand move between two
+phones. It does not have to: one screen knows that the cloth was pulled off, the other
+that it was touched, and the engine is what they share. *Turned down:* knocking the
+phones together and watching with the camera, because a browser on a local address
+gets neither. *Turned down:* NFC, because Android removed Beam and many phones here do
+not have it. Whoever cannot or does not want to pull has a button for each step.
+
+**A computer hands it on only if it has it.** A phone always has its own APK. A
+computer needs one next to it, and never fetches one: that would be the data this is
+meant to save.
+
 **One ZIP for many files.** Safari saves one file for each tap. The page explains how
 to get the photos from the ZIP into Photos, and opens that help by itself. A single
 photo needs none of it: hold it, then Save to Photos.

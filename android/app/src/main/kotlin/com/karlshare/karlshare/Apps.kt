@@ -44,6 +44,17 @@ class Apps(private val context: Context) {
             .sortedBy { (it["name"] as String).lowercase() }
     }
 
+    /**
+     * KarlShare as it is installed here, to be given to another phone. Null when
+     * it came in pieces made for this phone, which would not run on another.
+     */
+    fun self(): Map<String, Any?>? {
+        val own = context.applicationInfo
+        if (!own.splitSourceDirs.isNullOrEmpty()) return null
+        val apk = File(own.sourceDir)
+        return mapOf("path" to apk.path, "size" to apk.length(), "modified" to apk.lastModified())
+    }
+
     fun icon(id: String): ByteArray {
         val size = 144
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

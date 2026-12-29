@@ -367,6 +367,8 @@ class Engine {
         _uriRequests.remove(c.request)?.call(c.fd, c.problem);
       case OpenDoor():
         unawaited(_openDoor(c));
+      case HoldInHand():
+        _door?.hold(c.held);
       case CloseDoor():
         _door?.closeWhenIdle();
       case PictureReady():

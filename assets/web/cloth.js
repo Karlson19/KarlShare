@@ -171,6 +171,12 @@ class Drape {
       this.pin[c * 2 + 1] = depth * Math.sin(k * x + turn);
     }
     this.wind = 0; this.left = 0; this.out = 1; this.quiet = 0;
+    // How well each column holds on to the rod: 1 on it, 0 let go, and in
+    // between on its way there.
+    this.on = new Float64Array(cols).fill(1);
+    this.from = new Float64Array(cols * 3);
+    this.held = null; // Where the upper edge is, next to the fingers.
+    this.hand = { x: 0, y: 0 };
     this.fineCols = cols * 2 - 1;
     this.fineRows = rows * 2 - 1;
     this.fine = new Float64Array(this.fineCols * this.fineRows * 3);
@@ -192,6 +198,59 @@ class Drape {
   gather() { this.out = .06; this.place(); }
 
   get asleep() { return this.quiet > 24; }
+  get isAway() { return Boolean(this.held) || this.on.some((v) => v !== 1); }
+
+  gust(force) { this.wind += force; this.quiet = 0; }
+
+  /** Hangs from fingers at that point by the middle of its upper edge. */
+  hangFrom(x, y) {
+    const { now, before, pin, cols, rows } = this, middle = (cols - 1) / 2;
+    this.hand = { x, y };
+    this.out = 1;
+    this.on.fill(0);
+    this.held = Array.from({ length: cols }, (_, c) => [
+      (pin[c * 2] - this.width / 2) * .3,
+      2.1 * Math.abs(c - middle) / middle,
+    ]);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const i = (r * cols + c) * 3, [dx, dy] = this.held[c];
+        now[i] = before[i] = x + dx;
+        now[i + 1] = before[i + 1] = y + dy + r * this.dy * .1;
+        now[i + 2] = before[i + 2] = pin[c * 2 + 1];
+      }
+    }
+    this.quiet = 0;
+  }
+
+  /** The fingers let go, and it flies to the rod. */
+  release() {
+    if (!this.held) return;
+    this.held = null;
+    for (let c = 0; c < this.cols; c++) {
+      for (let a = 0; a < 3; a++) this.from[c * 3 + a] = this.now[c * 3 + a];
+      const far = Math.abs(this.pin[c * 2] - this.hand.x) / this.width;
+      this.on[c] = -.5 * Math.min(1, far) - 1e-3;
+    }
+    this.quiet = 0;
+  }
+
+  /** The upper edge: on the rod, in the hand, or on its way. */
+  hang() {
+    const { now: p, pin, on, from, held, hand } = this;
+    for (let c = 0; c < this.cols; c++) {
+      const i = c * 3;
+      if (held) {
+        p[i] = hand.x + held[c][0]; p[i + 1] = hand.y + held[c][1];
+        continue;
+      }
+      if (on[c] !== 1) on[c] = Math.min(1, on[c] + 1 / 60 / .42);
+      const t = 1 - Math.pow(1 - Math.max(0, on[c]), 3);
+      p[i] = from[i] + (pin[c * 2] - from[i]) * t;
+      p[i + 1] = from[i + 1] * (1 - t);
+      p[i + 2] = from[i + 2] + (pin[c * 2 + 1] - from[i + 2]) * t;
+    }
+  }
 
   push(px, py, vx, vy) {
     const { now, before } = this, reach = 56;
@@ -222,6 +281,10 @@ class Drape {
     this.wind *= .965;
     const windX = this.wind * .22, windZ = this.wind * .5;
     let fastest = 0;
+    // Off the rod, nothing calls it back to its old place.
+    const memory = this.isAway ? 0 : 1;
+    // And it can be gathered as closely as a hand does.
+    const stiff = memory ? 1 : .08;
     for (let i = cols * 3; i < p.length; i += 3) {
       const low = Math.floor(i / (cols * 3)) / rows;
       for (let a = 0; a < 3; a++) {
@@ -231,34 +294,34 @@ class Drape {
         if (Math.abs(v) > fastest) fastest = Math.abs(v);
       }
       const c = i / 3 % cols;
-      p[i] += windX * low + (pin[c * 2] - p[i]) * .006;
+      p[i] += windX * low + (pin[c * 2] - p[i]) * .006 * memory;
       p[i + 1] += gravity;
+      // Thrown up to the rod, it does not go past it.
+      if (!memory && !this.held && p[i + 1] < 0) p[i + 1] = q[i + 1] = 0;
       p[i + 2] += windZ * low * (.6 + .4 * Math.sin(p[i] * .05 + this.wind * 3))
         + (pin[c * 2 + 1] - p[i + 2]) * .02;
     }
-    for (let c = 0; c < cols; c++) {
-      p[c * 3] = pin[c * 2]; p[c * 3 + 1] = 0; p[c * 3 + 2] = pin[c * 2 + 1];
-    }
+    this.hang();
     for (let n = 0; n < 5; n++) {
       for (let r = 1; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const i = r * cols + c;
           this.pull(i - cols, i, down, r === 1 ? 0 : .35);
-          if (c > 0) this.pull(i - 1, i, this.dx, .5);
-          if (c > 1) this.soften(i - 2, i, this.dx * 2);
+          if (c > 0) this.pull(i - 1, i, this.dx, .5, stiff);
+          if (c > 1 && memory) this.soften(i - 2, i, this.dx * 2);
         }
       }
     }
     this.quiet = fastest < .035 && Math.abs(this.wind) < .02 && this.out === 1
-      ? this.quiet + 1 : 0;
+      && memory ? this.quiet + 1 : 0;
   }
 
-  pull(a, b, rest, up) {
+  pull(a, b, rest, up, stiff = 1) {
     const p = this.now, i = a * 3, j = b * 3;
     const dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2];
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1e-6) return;
-    const f = (d - rest) / d, low = 1 - up;
+    const f = (d - rest) / d * (d < rest ? stiff : 1), low = 1 - up;
     p[i] += dx * f * up; p[i + 1] += dy * f * up; p[i + 2] += dz * f * up;
     p[j] -= dx * f * low; p[j + 1] -= dy * f * low; p[j + 2] -= dz * f * low;
   }
@@ -320,22 +383,26 @@ class Drape {
 const EDGE = 30; // Folds reach past the cloth's own box.
 
 const vertexCode = `#version 300 es
-in vec2 place; in vec2 thread; in float lit;
+in vec2 place; in vec2 thread; in vec2 lit;
 uniform vec2 size;
-out vec2 at; out float shine;
+out vec2 at; out float shine; out float low;
 void main() {
-  at = thread; shine = lit;
+  at = thread; shine = lit.x; low = lit.y;
   gl_Position = vec4(place.x / size.x * 2. - 1., 1. - place.y / size.y * 2., 0, 1);
 }`;
 const pixelCode = `#version 300 es
 precision highp float;
-in vec2 at; in float shine;
+in vec2 at; in float shine; in float low;
 uniform sampler2D cloth;
+uniform sampler2D bare;
+uniform float woven;
 out vec4 colour;
 void main() {
   // Folds that turn away fall into blue shadow.
-  colour = vec4(texture(cloth, at).rgb
-    * vec3(shine, shine, min(1., shine * .88 + .12)), 1);
+  vec3 light = vec3(shine, shine, min(1., shine * .88 + .12));
+  // Below what has been woven, the threads are still bare.
+  vec4 c = low < woven ? vec4(texture(cloth, at).rgb, 1.) : texture(bare, at);
+  colour = vec4(c.rgb * light, c.a);
 }`;
 
 /** The cloth of one device, hanging in [box]. Touch it and it moves. */
@@ -349,6 +416,8 @@ export class Hanging {
     box.append(this.canvas, this.shade);
     this.tick = this.tick.bind(this);
     this.id = null;
+    /** How much of it is cloth, from the rod down, and how much is shown. */
+    this.woven = this.shown = 1;
     new ResizeObserver(() => this.fit()).observe(box);
     let last = null;
     box.addEventListener('pointermove', (e) => {
@@ -374,6 +443,7 @@ export class Hanging {
   show(id) {
     if (this.id === id) return;
     this.id = id;
+    this.shown = this.woven;
     this.gl = undefined;
     this.width = 0;
     this.fit(true);
@@ -381,6 +451,7 @@ export class Hanging {
 
   fit(drops = false) {
     const w = this.box.clientWidth, h = this.box.clientHeight;
+    if (this.drape?.isAway) return; // Once it is back.
     if (!this.id || !w || !h || (w === this.width && h === this.height)) return;
     this.width = w; this.height = h;
     this.strips = Math.max(3, Math.round(w / 44));
@@ -391,6 +462,38 @@ export class Hanging {
       w, h, this.strips * per + 1, Math.max(8, Math.round(h / 17)), seed);
     if (drops && !still.matches) this.drape.gather();
     else this.drape.settle();
+    this.wake();
+  }
+
+  /** From here down it is bare threads. */
+  weave(share) {
+    if (this.woven === share) return;
+    this.woven = share;
+    this.wake();
+  }
+
+  /** It falls out of fingers that touch the screen at that point. */
+  fallFrom(x, y) {
+    if (!this.drape) return;
+    this.woven = this.shown = 1; // Whole, as it left the other screen.
+    if (still.matches || !this.gl) return this.wake();
+    const r = this.box.getBoundingClientRect();
+    this.drape.hangFrom(x - r.left, y - r.top);
+    this.wake();
+  }
+
+  carry(x, y) {
+    if (!this.drape?.held) return;
+    const r = this.box.getBoundingClientRect();
+    this.drape.hand = { x: x - r.left, y: y - r.top };
+    this.wake();
+  }
+
+  letGo() { this.drape?.release(); this.wake(); }
+
+  gust(force) {
+    if (still.matches || !this.drape) return;
+    this.drape.gust(force);
     this.wake();
   }
 
@@ -406,9 +509,17 @@ export class Hanging {
     this.last = now;
     // Not in sight: nothing to compute.
     if (!this.box.clientWidth) { this.running = false; this.width = 0; return; }
+    const wasAway = this.drape.isAway;
     if (!still.matches) this.drape.advance(dt);
+    const gap = this.woven - this.shown;
+    if (Math.abs(gap) < .002 || still.matches) this.shown = this.woven;
+    else this.shown += gap * (1 - Math.exp(-dt / .11));
     this.draw();
-    if (this.drape.asleep || still.matches) { this.running = false; return; }
+    if (wasAway && !this.drape.isAway) this.fit(); // The window may differ now.
+    if ((this.drape.asleep || still.matches) && this.shown === this.woven) {
+      this.running = false;
+      return;
+    }
     requestAnimationFrame(this.tick);
   }
 
@@ -426,30 +537,42 @@ export class Hanging {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
     gl.useProgram(p);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE,
-      weave(this.id).cloth);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR_MIPMAP_LINEAR);
+    const w = weave(this.id);
+    // Between two threads there is nothing, and that must not turn them dark.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    [w.cloth, night.matches ? w.night : w.day].forEach((image, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR);
+      gl.uniform1i(gl.getUniformLocation(p, i ? 'bare' : 'cloth'), i);
+    });
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     ['place', 'thread', 'lit'].forEach((name, i) => {
       const at = gl.getAttribLocation(p, name);
       gl.enableVertexAttribArray(at);
-      gl.vertexAttribPointer(at, i < 2 ? 2 : 1, gl.FLOAT, false, 20, i * 8);
+      gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 24, i * 8);
     });
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     this.size = gl.getUniformLocation(p, 'size');
+    this.part = gl.getUniformLocation(p, 'woven');
     return gl;
   }
 
   draw() {
     const { canvas, drape, width, height, strips } = this;
-    if (this.gl === null) return;
-    const dpr = Math.min(devicePixelRatio || 1, 3);
-    const w = width + EDGE * 2, h = height + EDGE;
+    if (this.gl === null) return this.flat();
+    // Away from the rod it can be anywhere on the screen, and so can the canvas.
+    const away = drape.isAway;
+    const dpr = Math.min(devicePixelRatio || 1, away ? 2 : 3);
+    const box = away ? this.box.getBoundingClientRect() : { left: EDGE, top: 0 };
+    const w = away ? innerWidth : width + EDGE * 2;
+    const h = away ? innerHeight : height + EDGE;
+    this.box.classList.toggle('away', away);
     if (canvas.width !== Math.round(w * dpr)
         || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -464,8 +587,8 @@ export class Hanging {
     const { fine, fineCols, fineRows } = drape;
     const per = (fineCols - 1) / strips;
     const count = strips * (per + 1) * fineRows;
-    if (!this.points || this.points.length !== count * 5) {
-      this.points = new Float32Array(count * 5);
+    if (!this.points || this.points.length !== count * 6) {
+      this.points = new Float32Array(count * 6);
       this.order = new Uint16Array(strips * per * (fineRows - 1) * 6);
     }
     const { points, order } = this;
@@ -475,14 +598,15 @@ export class Hanging {
       const shift = (s * .37) % 1;
       for (let i = 0; i <= per; i++) {
         for (let r = 0; r < fineRows; r++) {
-          const c = s * per + i, from = (r * fineCols + c) * 3, to = v * 5;
+          const c = s * per + i, from = (r * fineCols + c) * 3, to = v * 6;
           const near = 1 + fine[from + 2] / 900;
-          points[to] = (fine[from] - width / 2) * near + width / 2 + EDGE;
-          points[to + 1] = fine[from + 1] * near;
+          points[to] = (fine[from] - width / 2) * near + width / 2 + box.left;
+          points[to + 1] = fine[from + 1] * near + box.top;
           points[to + 2] = shift + r * step;
           points[to + 3] = (.5 + i / per * (TALL - 1)) / TALL;
           points[to + 4] =
             Math.min(1, .26 + .84 * Math.max(0, drape.light(c, r)));
+          points[to + 5] = r / (fineRows - 1);
           if (i < per && r < fineRows - 1) {
             order[o++] = v; order[o++] = v + 1; order[o++] = v + fineRows;
             order[o++] = v + 1; order[o++] = v + fineRows + 1;
@@ -494,10 +618,16 @@ export class Hanging {
     }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(this.size, w, h);
+    // A little past the hem, which then is cloth to its last thread.
+    gl.uniform1f(this.part, this.shown * 1.001);
     gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.DYNAMIC_DRAW);
     gl.drawElements(gl.TRIANGLES, o, gl.UNSIGNED_SHORT, 0);
-    this.shade.style.transform = `scaleY(${drape.out})`;
+    const hem = fine[((fineRows - 1) * fineCols + (fineCols >> 1)) * 3 + 1];
+    this.shade.style.transform =
+      `scaleY(${Math.min(1, Math.max(0, hem / height))})`;
+    // Threads hardly throw a shadow.
+    this.shade.style.opacity = away ? 0 : .25 + .75 * this.shown;
     canvas.classList.add('there');
   }
 
@@ -508,13 +638,20 @@ export class Hanging {
     const { width, height, strips } = this;
     const cut = width / strips, scale = cut / TALL;
     const dpr = this.canvas.width / (width + EDGE * 2);
-    const pattern = ctx.createPattern(weave(this.id).cloth, 'repeat');
+    const w = weave(this.id), long = height / scale;
+    const cloth = ctx.createPattern(w.cloth, 'repeat');
+    const bare = ctx.createPattern(night.matches ? w.night : w.day, 'repeat');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     for (let s = 0; s < strips; s++) {
       ctx.setTransform(0, dpr * scale, -dpr * scale, 0,
         dpr * (EDGE + (s + 1) * cut), 0);
       ctx.translate(-((s * .37) % 1) * WIDE, 0);
-      ctx.fillStyle = pattern;
-      ctx.fillRect(((s * .37) % 1) * WIDE, 0, height / scale, TALL);
+      const from = ((s * .37) % 1) * WIDE, done = long * this.shown;
+      ctx.fillStyle = bare;
+      ctx.fillRect(from + done, 0, long - done, TALL);
+      ctx.fillStyle = cloth;
+      ctx.fillRect(from, 0, done, TALL);
     }
   }
 }

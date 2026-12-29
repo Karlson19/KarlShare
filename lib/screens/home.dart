@@ -10,6 +10,7 @@ import '../design/cloth.dart';
 import '../design/parts.dart';
 import '../design/theme.dart';
 import 'choose.dart';
+import 'give.dart';
 import 'history.dart';
 import 'line.dart';
 import 'receive.dart';
@@ -68,9 +69,9 @@ class _HomeState extends State<Home> {
   Widget build(BuildContext context) {
     final d = context.dyes, wide = context.isWide;
     final page = LayoutBuilder(
-      builder: (context, box) => ValueListenableBuilder(
-        valueListenable: _ks.parcels,
-        builder: (context, _, _) => wide
+      builder: (context, box) => ListenableBuilder(
+        listenable: Listenable.merge([_ks.parcels, _ks.app, _ks.fault]),
+        builder: (context, _) => wide
             ? _wide(context, box.maxHeight)
             : _narrow(context, box.maxHeight),
       ),
@@ -134,6 +135,7 @@ class _HomeState extends State<Home> {
               PeerLine(
                 onPick: _sendTo,
                 onMore: (p) => showPeer(context, p),
+                onGive: _give,
                 cloth: PeerLine.clothFor(
                   context,
                   min(wall - others - live, height * .5),
@@ -201,6 +203,10 @@ class _HomeState extends State<Home> {
     );
   }
 
+  /// Null where there is no KarlShare to give.
+  VoidCallback? get _give =>
+      _ready && _ks.app.value != null ? () => openGive(context) : null;
+
   /// Without the engine there is nothing to send with.
   bool get _ready => _ks.fault.value == null;
 
@@ -228,6 +234,7 @@ class _HomeState extends State<Home> {
                     PeerLine(
                       onPick: _sendTo,
                       onMore: (p) => showPeer(context, p),
+                      onGive: _give,
                       onDrop: (p, paths) => _dropped(paths, p),
                       cloth: PeerLine.clothFor(context, height - 400),
                     ),

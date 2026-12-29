@@ -105,6 +105,10 @@ column of 400 beside the cloth.
 - A block lands: its cell of the cloth is woven in.
 - Something is still coming: a shuttle runs along the edge being woven.
 - Finished: the cloth comes off the loom, once.
+- Giving KarlShare away: the cloth is really pulled off. It lets go of the rod ring by
+  ring, nearest to the fingers first, with a tick in the hand for each. Off the rod it
+  hangs from the fingers. On the other phone it falls out of them, flies to the rod and
+  is woven while the app arrives. Let go too early and it flies back.
 - Pressing: 0.97 in 120 ms.
 - Screens use the platform's own transition.
 

@@ -395,6 +395,7 @@ class DoorView {
     required this.totalBytes,
     this.missing = 0,
     this.reading = false,
+    this.hand = 0,
   });
 
   /// `192.168.1.20:8990`, the most useful first. Empty without a network.
@@ -417,6 +418,10 @@ class DoorView {
   /// Folders are still being opened up.
   final bool reading;
 
+  /// Which time the person here took it into their hand, counted from 1. 0
+  /// while there is nothing in it.
+  final int hand;
+
   /// The text of the QR code.
   String? get link =>
       addresses.isEmpty ? null : 'http://${addresses.first}/$secret';
@@ -429,6 +434,7 @@ class GuestView {
     required this.name,
     required this.os,
     required this.here,
+    this.touched = 0,
   });
 
   /// The [TransferView.peerId] of everything it sends and takes.
@@ -438,6 +444,9 @@ class GuestView {
 
   /// Its page is open now.
   final bool here;
+
+  /// The last [DoorView.hand] that was put down on it, or 0.
+  final int touched;
 }
 
 /// One of the files that make up the page.
@@ -592,16 +601,31 @@ class OpenDoor extends EngineCommand {
     this.items = const [],
     this.page = const {},
     this.addresses = const [],
+    this.app,
+    this.isGift = false,
   });
 
   /// Everything on offer from now on.
   final List<SourceItem> items;
+
+  /// KarlShare itself, for an Android phone that does not have it.
+  final SourceItem? app;
+
+  /// The page is open to hand over [app], and not for files.
+  final bool isGift;
 
   /// `index.html` and what it asks for. Only needed the first time.
   final Map<String, PageFile> page;
 
   /// Addresses to list first, such as this phone's address on its own hotspot.
   final List<String> addresses;
+}
+
+/// The person here has taken what is on offer into their hand, or put it back.
+/// While they hold it, every open page can be touched to put it down there.
+class HoldInHand extends EngineCommand {
+  const HoldInHand(this.held);
+  final bool held;
 }
 
 /// Closes it once nothing is moving through it any more.

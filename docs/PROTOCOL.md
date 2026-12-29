@@ -225,6 +225,8 @@ What it does protect is who gets in. Every address holds a long random word:
 | `…/all/<name>` | All of them as one ZIP that is made while it is sent. `?n=3,5` for some |
 | `POST …/send` | The names and sizes of what the visitor wants to send |
 | `POST …/send/<id>/<n>?at=N` | One file, from byte N. `GET` says how much has arrived |
+| `…/live` | An event stream with one number, sent at once when it changes: `hand` below |
+| `POST …/touched` | The cloth was put down here. 409 when there is nothing in the hand |
 | `POST …/stop/<id>`, `…/again/<id>`, `…/bye` | Stop, carry on, and leaving the page |
 
 - There are no cookies. Closing the screen makes every one of these words useless.
@@ -233,4 +235,11 @@ What it does protect is who gets in. Every address holds a long random word:
 - The page loads nothing from anywhere else, and its content policy forbids it to.
 - Names of files that come in are treated as in section 7. A file that breaks off is
   carried on from the last byte that was written.
+- When KarlShare itself is given away, `now` has `gift`, and `app` with its number,
+  name and size. It is fetched like any other file. `hand` is 0 while the cloth hangs
+  on the rod, and otherwise counts how often it was pulled off. A visitor that sends
+  `touched` is remembered with that number, so an old touch never answers for a new
+  one.
+- An app that comes over plain HTTP could be swapped on its way by somebody who
+  controls the Wi-Fi. Give it away on a Wi-Fi you trust, or on the one the phone makes.
 - What a browser says about itself ("iPhone") is only a label, never a permission.

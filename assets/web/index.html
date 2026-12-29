@@ -45,6 +45,20 @@
   </section>
 
   <section class="sheet" id="sheet" hidden>
+    <section id="install" hidden>
+      <h2>Install it</h2>
+      <ol class="steps">
+        <li><b>Open the download</b><span>If this browser asks, tap Download anyway. Then tap Open where it says it is done. Gone already? Pull down from the top of the screen and tap KarlShare.apk.</span></li>
+        <li><b>Allow it once</b><span>Android asks whether this browser may install apps. Tap Settings, switch it on, and go back.</span></li>
+        <li><b>Tap Install, then Open</b><span>It finds the other phone by itself.</span></li>
+      </ol>
+      <details>
+        <summary>If the phone says no<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <p>Any Android warns about an app that is not from the Play Store. This one came straight from the phone next to you. Only go on if you know whose phone that is.</p>
+        <p>A Samsung may name Auto Blocker. Open Settings, then Security and privacy, and switch Auto Blocker off. Install KarlShare, then switch it on again.</p>
+      </details>
+    </section>
+
     <section id="moving" hidden>
       <h2 id="moving-title"></h2>
       <ul class="rows" id="moving-rows"></ul>
@@ -99,6 +113,8 @@
     <button class="button" value="" autofocus>Keep going</button>
   </form>
 </dialog>
+
+<div class="catch" id="catch" hidden></div>
 
 <input id="picker" type="file" multiple hidden aria-hidden="true" tabindex="-1">
 </body>

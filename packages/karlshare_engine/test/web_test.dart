@@ -348,6 +348,105 @@ void main() {
     });
   });
 
+  group('from hand to hand', () {
+    final app = noise(2 * blockSize + 5, 9);
+
+    Future<(Device, Browser)> give() async {
+      final f = file('installed.apk', app);
+      final d = await Device.start('Ama');
+      d.engine.handle(
+        OpenDoor(
+          page: page,
+          app: SourceItem(location: f.path, name: 'KarlShare.apk'),
+          isGift: true,
+        ),
+      );
+      await d.until(() => d.door != null && !d.door!.reading);
+      return (d, Browser(d.door!));
+    }
+
+    test('it is offered by its name, apart from the files', () async {
+      final (d, b) = await give();
+      final hello = await b.enter();
+      expect(hello['files'], isEmpty);
+      expect(hello['gift'], true);
+      expect(hello['hand'], 0);
+      final [number, name, size] = hello['app']! as List;
+      expect((name, size), ('KarlShare.apk', app.length));
+      expect(d.door!.fileCount, 0);
+
+      final a = await b.ask('GET', '${b.base}file/$number/$name');
+      expect(a.bytes, app);
+      // Android only offers to install what is called this.
+      expect(
+        a.header('content-type'),
+        'application/vnd.android.package-archive',
+      );
+      expect(a.header('content-disposition'), contains('KarlShare.apk'));
+    });
+
+    test('a page hears at once what is in the hand', () async {
+      final (d, b) = await give();
+      await b.enter();
+      final heard = <String>[];
+      final r = await b.client.getUrl(b.at('${b.base}live'));
+      final a = await r.close();
+      expect(a.headers.contentType?.mimeType, 'text/event-stream');
+      final ears = a.transform(utf8.decoder).listen(heard.add);
+      Future<void> hears(String last) async {
+        final since = Stopwatch()..start();
+        while (!heard.join().endsWith(last)) {
+          expect(since.elapsed, lessThan(const Duration(seconds: 2)));
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+      }
+
+      await hears('data: 0\n\n');
+      d.engine.handle(const HoldInHand(true));
+      await hears('data: 1\n\n');
+      expect(d.door!.hand, 1);
+      d.engine.handle(const HoldInHand(true));
+      d.engine.handle(const HoldInHand(false));
+      await hears('data: 0\n\n');
+      d.engine.handle(const HoldInHand(true));
+      await hears('data: 2\n\n');
+      expect((await b.now())['hand'], 2);
+      await ears.cancel();
+      // One that has left is no trouble for the next time.
+      d.engine.handle(const HoldInHand(false));
+      expect((await b.now())['hand'], 0);
+    });
+
+    test('it is put down where the screen is touched, and only then', () async {
+      final (d, b) = await give();
+      await b.enter();
+      final other = Browser(d.door!);
+      await other.enter();
+      expect((await b.ask('POST', '${b.base}touched')).status, 409);
+      d.engine.handle(const HoldInHand(true));
+      expect((await b.ask('GET', '${b.base}touched')).status, 405);
+      expect((await b.ask('POST', '${b.base}touched')).status, 200);
+      expect([for (final g in d.door!.guests) g.touched], [1, 0]);
+      // It stays known who has it.
+      d.engine.handle(const HoldInHand(false));
+      expect([for (final g in d.door!.guests) g.touched], [1, 0]);
+      d.engine.handle(const HoldInHand(true));
+      expect((await other.ask('POST', '${other.base}touched')).status, 200);
+      expect([for (final g in d.door!.guests) g.touched], [1, 2]);
+    });
+
+    test('an open ear does not keep a closed page alive', () async {
+      final (d, b) = await give();
+      await b.enter();
+      final r = await b.client.getUrl(b.at('${b.base}live'));
+      final a = await r.close();
+      final over = a.drain<void>();
+      d.engine.handle(const CloseDoor());
+      await over.timeout(const Duration(seconds: 5));
+      expect((await b.ask('GET', '${b.base}now')).status, 410);
+    });
+  });
+
   group('sending', () {
     test('files are saved with their name and date', () async {
       final (d, b) = await open([]);

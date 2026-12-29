@@ -17,6 +17,7 @@ class PeerLine extends StatefulWidget {
     required this.onPick,
     this.onMore,
     this.onDrop,
+    this.onGive,
     required this.cloth,
   });
 
@@ -25,6 +26,9 @@ class PeerLine extends StatefulWidget {
 
   /// Files let go over one of the cloths, on a desktop.
   final void Function(PeerView, List<String> paths)? onDrop;
+
+  /// For the one next to you who does not have KarlShare.
+  final VoidCallback? onGive;
   final Size cloth;
 
   /// The rod, the cloth, and two lines of words.
@@ -144,6 +148,16 @@ class _PeerLineState extends State<PeerLine> {
                         'in here when it is found.',
                         style: Type.support.copyWith(color: d.onField2),
                       ),
+                      if (widget.onGive case final give?) ...[
+                        const SizedBox(height: 14),
+                        KsButton(
+                          'Give KarlShare',
+                          kind: Kind.tone,
+                          onWall: true,
+                          height: 48,
+                          onPressed: give,
+                        ),
+                      ],
                     ],
                   ),
                 ),

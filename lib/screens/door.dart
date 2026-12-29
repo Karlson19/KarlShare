@@ -11,6 +11,7 @@ import '../design/parts.dart';
 import '../design/theme.dart';
 import 'choose.dart';
 import 'code.dart';
+import 'give.dart';
 import 'ready.dart';
 import 'scan.dart';
 import 'transfer.dart';
@@ -24,6 +25,8 @@ Future<void> openDoor(BuildContext context, List<SourceItem> items) async {
     Navigator.of(context).popUntil((r) => r == open || r.isFirst);
     return;
   }
+  // There is one page. Files on it take the place of KarlShare itself.
+  if (GivePage.isOpen) Navigator.of(context).popUntil((r) => r.isFirst);
   Widget page(BuildContext _) => DoorPage(items);
   await (MakesWifi.isNeeded(ks)
       ? whenReady<void>(context, Purpose.host, page)
@@ -54,7 +57,7 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
   @override
   void initState() {
     super.initState();
-    ks.openDoor(widget.items);
+    ks.openDoor(this, widget.items);
     ks.parcels.addListener(_feel);
     makeIfNeeded();
   }
@@ -69,7 +72,7 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
   void dispose() {
     _route = null;
     ks.parcels.removeListener(_feel);
-    ks.closeDoor();
+    ks.closeDoor(this);
     super.dispose();
   }
 
@@ -215,7 +218,7 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
         const SizedBox(height: 20),
       ],
       for (final (g, moved) in guests)
-        _Guest(
+        GuestRow(
           g,
           moved,
           offers: (door?.fileCount ?? 0) > 0,
@@ -308,14 +311,23 @@ class _DoorPageState extends State<DoorPage> with MakesWifi {
 }
 
 /// One device that has the page open, and how far it is.
-class _Guest extends StatelessWidget {
-  const _Guest(this.guest, this.moved, {super.key, required this.offers});
+class GuestRow extends StatelessWidget {
+  const GuestRow(
+    this.guest,
+    this.moved, {
+    super.key,
+    required this.offers,
+    this.gift = false,
+  });
 
   final GuestView guest;
 
   /// Newest first.
   final List<Parcel> moved;
   final bool offers;
+
+  /// It is here for KarlShare itself.
+  final bool gift;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -386,11 +398,12 @@ class _Guest extends StatelessWidget {
     ),
   );
 
-  static String _doing(TransferView v) {
+  String _doing(TransferView v) {
     final percent = '${(v.progress * 100).floor()}%';
     return switch (v.state) {
       TransferState.paused => 'Paused at $percent',
       TransferState.reconnecting => 'Its page is closed or asleep',
+      _ when gift && v.outgoing => 'Getting KarlShare, $percent',
       _ =>
         '${v.outgoing ? 'Saving' : 'Sending you'} '
             '${count(v.fileCount, 'file')}, $percent',
@@ -405,6 +418,8 @@ class _Guest extends StatelessWidget {
         .fold(0, (n, p) => n + p.view.doneFiles);
     return switch ((gave, took)) {
       (0, 0) when sent.isNotEmpty => 'Stopped, nothing arrived',
+      (0, 0) when gift => 'Has the page open',
+      (0, _) when gift => 'Has KarlShare',
       (0, 0) when offers => 'Is looking at your files',
       (0, 0) => 'Has the page open',
       (0, _) => 'Has ${count(took, 'file')} of yours',

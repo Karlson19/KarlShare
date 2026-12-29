@@ -20,6 +20,8 @@ between you. No internet, no account, no cable.
 - **"Received" means received.** Every block is checked on arrival, and the sender
   shows a file as sent only after the other side has said it is whole.
 - **An iPhone needs no app.** It scans a code and sends or saves in Safari.
+- **It gives itself away.** Pull KarlShare off your screen, touch the phone of a
+  friend, and it lands there. No Play Store, no data.
 - **One protocol** for Android, iPhone, Windows, macOS and Linux.
 
 Every device has its own woven pattern, made from its key, so you can see who you
@@ -56,6 +58,28 @@ This way is **not encrypted**: a browser accepts no certificate for a device on 
 own Wi-Fi. Use it on a Wi-Fi you trust, or on the one the phone makes. Files that are
 sent from the iPhone need the page open and the screen on until they are done.
 [More on how it works](docs/PROTOCOL.md#8-devices-without-karlshare).
+
+## To an Android phone that does not have it
+
+Tap **Give KarlShare**. The other phone points its camera at the code, and a page
+opens that your own phone serves. Now take hold of the cloth on your screen and pull
+until it comes off the rod. Touch the other phone with the same fingers: the cloth
+falls out of them, hangs itself up there, and is woven while the app comes over.
+Nothing goes over the internet.
+
+What Android asks after that cannot be left out, and the page goes through it: the
+browser warns about every app from outside a store, and wants to be allowed to
+install one, once. Samsung's Auto Blocker has to be off for the moment.
+
+Two things to know before you hand it to people:
+
+- **Build it for every phone**, not one file for each kind, and sign it with your
+  own key: see [Build it](#build-it). A copy signed with the debug key can never be
+  updated by a real release.
+- **Android will ask who made it.** During 2027 Google extends its
+  [developer verification](https://developer.android.com/developer-verification) to
+  all certified Android devices. From then on, an app from a developer who has not
+  registered installs only through a slow detour.
 
 ## Where it stands
 
@@ -95,11 +119,16 @@ You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or later.
 ```sh
 flutter pub get
 flutter run                             # on whatever is connected
-flutter build apk --split-per-abi       # Android
+flutter build apk --target-platform android-arm,android-arm64
 flutter build linux                     # needs libgtk-3-dev and ninja-build
 ```
 
 The first build compiles libsodium, so it takes a few minutes.
+
+The Android build is one file for all phones, because it is also what **Give
+KarlShare** hands on. With `--split-per-abi` it is smaller, but a copy may not run on
+the next phone. The computer hands on `data/KarlShare.apk` from its own folder, and
+does not show the button without it.
 
 To sign an Android release, put `key.properties` in `android/` with `storeFile`,
 `storePassword`, `keyAlias` and `keyPassword`. Without it the APK is signed with the

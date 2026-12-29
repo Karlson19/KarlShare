@@ -129,6 +129,19 @@ class Android {
         size: m['size']! as int,
       ),
   ];
+
+  /// KarlShare itself, to give to a phone that does not have it.
+  Future<SourceItem?> self() async {
+    final m = await _ask<Map<Object?, Object?>>('self');
+    if (m == null) return null;
+    return SourceItem(
+      location: m['path']! as String,
+      name: 'KarlShare.apk',
+      size: m['size']! as int,
+      modified: m['modified']! as int,
+    );
+  }
+
   Future<Uint8List?> appIcon(String id) => _ask('appIcon', id);
   Future<bool> install(List<String> apks) async =>
       await _ask<bool>('install', apks) ?? false;

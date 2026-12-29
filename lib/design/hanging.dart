@@ -212,13 +212,16 @@ void paintDrape(
   final last = drape.rows - 1, middle = drape.cols ~/ 2;
   final lean = drape.x(middle, last) - drape.width / 2;
   final bottom = drape.y(middle, last);
-  canvas.drawRect(
-    Rect.fromLTRB(8 + lean * .5, 8, drape.width + 6 + lean * .8, bottom + 12),
-    Paint()
-      ..color = (dark ? const Color(0xFF04071C) : const Color(0xFF2B3A7E))
-          .withValues(alpha: (dark ? .55 : .26) * opacity * shadow)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
-  );
+  // Off the rod it hangs in front of everything, too far to throw one.
+  if (shadow > 0) {
+    canvas.drawRect(
+      Rect.fromLTRB(8 + lean * .5, 8, drape.width + 6 + lean * .8, bottom + 12),
+      Paint()
+        ..color = (dark ? const Color(0xFF04071C) : const Color(0xFF2B3A7E))
+            .withValues(alpha: (dark ? .55 : .26) * opacity * shadow)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
+    );
+  }
   final mesh = drape.mesh(
     strips: strips,
     upright: upright,
@@ -236,7 +239,10 @@ void paintDrape(
     ..isAntiAlias = true;
   if (opacity < 1) {
     canvas.saveLayer(
-      Rect.fromLTWH(-30, -4, drape.width + 60, drape.height * 1.2),
+      // In a hand it can be anywhere.
+      drape.isAway
+          ? null
+          : Rect.fromLTWH(-30, -4, drape.width + 60, drape.height * 1.2),
       Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
     );
   }

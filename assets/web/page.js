@@ -96,6 +96,7 @@ class Pace {
 const now = {
   from: '', id: null, me: null, rev: -1, files: [], reading: false,
   taking: null, got: new Map(), have: new Set(), haveCount: 0, sends: {},
+  app: null, gift: false, hand: 0,
 };
 let closed = !guest && location.pathname !== '/';
 let missed = 0;
@@ -140,6 +141,12 @@ async function look() {
   now.me = answer.me;
   now.reading = answer.reading === true;
   now.sends = answer.sends;
+  now.gift = answer.gift === true;
+  now.app = answer.app && device === 'phone' && !apple
+    ? { n: answer.app[0], name: answer.app[1], size: answer.app[2] } : null;
+  if (now.app && now.gift) listen();
+  // What it says at once is newer than what was asked for.
+  if (ear?.readyState !== 1) now.hand = answer.hand ?? 0;
   if (answer.files) {
     now.files = answer.files.map(([n, name, size, isPicture]) =>
       ({ n, name, size, isPicture: isPicture === 1 }));
@@ -152,6 +159,114 @@ async function look() {
     now.have = new Set(answer.have);
     now.haveCount = answer.haveCount;
   }
+}
+
+// ---- from hand to hand -----------------------------------------------------
+
+/**
+ * The other person has pulled KarlShare off their screen and has it in their
+ * hand. Wherever they touch this one, it falls out of their fingers.
+ */
+let ear = null;
+let landed = false;
+let fingers = null;
+/** Resolves to whether it was still in their hand when they touched. */
+let given = null;
+let tookAt = 0;
+
+function listen() {
+  if (ear || typeof EventSource === 'undefined') return;
+  ear = new EventSource('live');
+  ear.onmessage = (e) => {
+    const before = now.hand;
+    now.hand = Number(e.data);
+    if (now.hand > before && !landed) {
+      hanging.gust(3); // A breath of air: it is on its way.
+      navigator.vibrate?.(12);
+    }
+    draw();
+  };
+}
+
+const catcher = $('catch');
+
+catcher.addEventListener('pointerdown', (e) => {
+  if (fingers) { fingers.set(e.pointerId, e); return; }
+  fingers = new Map([[e.pointerId, e]]);
+  catcher.setPointerCapture?.(e.pointerId);
+  hanging.fallFrom(e.clientX, e.clientY);
+  draw();
+  given = ask('touched', { method: 'POST' }).then((r) => r.ok, () => false);
+});
+catcher.addEventListener('pointermove', (e) => {
+  if (!fingers?.has(e.pointerId)) return;
+  fingers.set(e.pointerId, e);
+  if (fingers.keys().next().value === e.pointerId) {
+    hanging.carry(e.clientX, e.clientY);
+  }
+});
+for (const kind of ['pointerup', 'pointercancel']) {
+  catcher.addEventListener(kind, async (e) => {
+    if (!fingers?.delete(e.pointerId) || fingers.size) return;
+    fingers = null;
+    hanging.letGo();
+    if (await given) take();
+    else draw(); // They had put it back. It comes apart again.
+  });
+}
+
+/** Android hands out no file without a touch. This one has just had it. */
+function take() {
+  landed = true;
+  tookAt = Date.now();
+  navigator.vibrate?.([10, 60, 24]);
+  const a = make('a');
+  a.href = linkTo(now.app);
+  a.download = '';
+  a.click();
+  want([now.app.n]);
+}
+
+/** What the wall says while KarlShare itself goes over. */
+function handover(from) {
+  const { app } = now, got = now.got.get(app.n);
+  const has = asked.has(app.n) && now.have.has(app.n);
+  const without = act('Save KarlShare', () => {
+    landed = true;
+    tookAt = Date.now();
+    want([app.n]);
+  },
+    { href: linkTo(app) });
+  if (has) {
+    return { title: 'KarlShare is here',
+      lead: 'It came straight from the other phone and used no data. Now '
+        + 'install it.',
+      woven: 1, install: true, actions: [{ ...without, label: 'Save it again' }] };
+  }
+  if (landed) {
+    const done = got ?? 0;
+    const running = ['active', 'paused'].includes(now.taking);
+    return { title: 'Weaving it here', lead: '',
+      woven: done / app.size, done, total: app.size,
+      pace: now.taking === 'paused' ? null : taken,
+      note: 'If your browser asks, tap Download anyway. It asks this about '
+        + 'every app.',
+      // It may be waiting for an answer in the browser.
+      actions: running || Date.now() - tookAt < 6000 ? [] : [{ ...without, label: 'Start again' }] };
+  }
+  if (fingers) {
+    return { title: 'Now let go', lead: 'It flies up and hangs itself here.',
+      woven: 0, open: true, actions: [] };
+  }
+  if (now.hand) {
+    return { title: 'Touch this screen',
+      lead: 'They have KarlShare in their hand. It drops where they touch.',
+      woven: 0, open: true, actions: [] };
+  }
+  return { title: from,
+    lead: `has KarlShare for you. It is ${sizeText(app.size)} and uses no `
+      + 'data. Hold this phone out to them.',
+    woven: 0, actions: [without] };
 }
 
 // ---- sending ---------------------------------------------------------------
@@ -500,6 +615,7 @@ function scene() {
         + `KarlShare is open on ${from}. This page goes on by itself.`,
     };
   }
+  if (now.gift && now.app) return handover(from);
   const run = [...asked].filter((n) => now.got.has(n));
   const all = now.files.filter((f) => asked.has(f.n));
   if (run.length && ['active', 'paused'].includes(now.taking)) {
@@ -541,7 +657,9 @@ function scene() {
     return {
       title: from,
       lead: now.reading ? 'is getting its files ready…'
-        : 'is ready for your photos and files.',
+        : now.gift ? 'gives away KarlShare for Android phones. From here you '
+          + 'can send photos and files.'
+          : 'is ready for your photos and files.',
       actions: [act('Choose photos or files', choose, { main: true })],
     };
   }
@@ -615,13 +733,22 @@ function draw() {
   $('stage').hidden = closed;
   help(v.helps);
 
-  const weaving = Boolean(v.loom);
-  $('loom').hidden = !weaving;
-  $('hanging').classList.toggle('gone', weaving || closed);
+  const isLoom = Boolean(v.loom), weaving = v.total !== undefined;
+  $('loom').hidden = !isLoom;
+  $('hanging').classList.toggle('gone', isLoom || closed);
   $('numbers').hidden = !weaving;
-  if (weaving) {
+  $('page').classList.toggle('gift', v.woven !== undefined);
+  $('install').hidden = !v.install;
+  // While a finger is down, it stays under it.
+  if (!fingers) {
+    catcher.hidden = !v.open;
+    hanging.weave(v.woven ?? 1);
+  }
+  if (isLoom) {
     loom.show(v.loom.id, picture(v.loom.cells()),
       { searching: v.searching, resting: v.resting });
+  }
+  if (weaving) {
     v.pace?.add(v.done);
     const share = v.total ? Math.floor(v.done / v.total * 100) : 0;
     text($('percent'), `${share}%`);
@@ -629,9 +756,8 @@ function draw() {
     text($('speed'), v.pace && speed > 1024 ? speedText(speed) : '');
     text($('left'), v.pace ? leftText(v.pace.left(v.total - v.done)) : '');
     text($('part'), partText(v.done, v.total));
-  } else if (now.id) {
-    hanging.show(now.id);
   }
+  if (!isLoom && now.id) hanging.show(now.id);
   document.title = weaving ? `${$('percent').textContent}, ${v.title}`
     : now.from ? `${now.from}, KarlShare` : 'KarlShare';
   drawLists();

@@ -23,6 +23,7 @@ from a QR code, or the start of a nearby device's id.
                       For tests on your own network only.
   --once              leave after one transfer
   --page <folder>     the files of the page     (default: this repository's)
+  --app <file>        hand over this app. Enter takes it into the hand
   --chacha            pretend this processor has no AES
 ''';
 
@@ -104,7 +105,20 @@ class _Cli {
       case 'send':
         await _send();
       case 'web':
-        host.send(OpenDoor(items: _items(words), page: _page()));
+        final app = options['--app'];
+        host.send(
+          OpenDoor(
+            items: _items(words),
+            page: _page(),
+            app: app == null ? null : _items([app]).single,
+            isGift: app != null,
+          ),
+        );
+        if (app != null) {
+          // Each empty line takes it into the hand, or puts it back.
+          var held = false;
+          stdin.listen((_) => host.send(HoldInHand(held = !held)));
+        }
     }
     final code = await _exit.future;
     await host.stop();

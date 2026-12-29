@@ -69,12 +69,19 @@ class WebDoor {
     guests: [
       for (final g in _guests.values)
         if (g.seen case final _?)
-          GuestView(id: g.id, name: g.name, os: g.os, here: g.here),
+          GuestView(
+            id: g.id,
+            name: g.name,
+            os: g.os,
+            here: g.here,
+            touched: g.touched,
+          ),
     ],
     fileCount: _offered.length,
     totalBytes: _offered.fold(0, (n, o) => n + o.entry.size),
     missing: _missing,
     reading: _reading > 0,
+    hand: _hand,
   );
 
   void changed() {
@@ -97,8 +104,18 @@ class WebDoor {
     _reading++;
     changed();
     final read = await Sources.read(c.items);
+    final own = c.app == null ? null : await Sources.read([c.app!]);
     _reading--;
     if (_ended || turn != _offers) return;
+    _isGift = c.isGift;
+    if (own != null && own.missing.isEmpty) {
+      final entry = own.entries.single;
+      if (_app?.entry != entry) {
+        _app = Offered(_numbers++, entry, own.items.single);
+      }
+    } else {
+      _app = null;
+    }
     final before = {for (final o in _offered) (o.item.location, o.entry): o};
     _missing = read.missing.length;
     _offered = [
@@ -111,12 +128,40 @@ class WebDoor {
     changed();
   }
 
+  Offered? _app;
+  bool _isGift = false;
+
   Offered? _numbered(String n) {
     final number = int.tryParse(n);
+    if (_app case final app? when app.number == number) return app;
     for (final o in _offered) {
       if (o.number == number) return o;
     }
     return null;
+  }
+
+  // ---- from hand to hand ---------------------------------------------------
+
+  /// Which time it was taken into the hand, or 0 when nothing is in it.
+  int _hand = 0;
+  int _hands = 0;
+
+  void hold(bool held) {
+    if (held == (_hand > 0)) return;
+    _hand = held ? ++_hands : 0;
+    for (final g in _guests.values) {
+      g.tell('$_hand');
+    }
+    changed();
+  }
+
+  /// The page hears of it at once through this, and not when it asks next: the
+  /// hand is on its way.
+  Future<void> _live(HttpRequest r, Guest g) async {
+    r.response
+      ..bufferOutput = false
+      ..headers.set(HttpHeaders.contentTypeHeader, 'text/event-stream');
+    await r.response.addStream(g.listen('$_hand'));
   }
 
   // ---- coming and going ----------------------------------------------------
@@ -284,6 +329,14 @@ class WebDoor {
       case ['now']:
         _expect(r, 'GET');
         return _now(r, g);
+      case ['live']:
+        _expect(r, 'GET');
+        return _live(r, g);
+      case ['touched']:
+        _expect(r, 'POST');
+        if (_hand == 0) throw const _Refused(HttpStatus.conflict);
+        g.touched = _hand;
+        return changed();
       case ['bye']:
         _expect(r, 'POST');
         g.leave();
@@ -421,6 +474,9 @@ class WebDoor {
             [o.number, o.name, o.entry.size, isPicture(o.name) ? 1 : 0],
         ],
       if (_reading > 0) 'reading': true,
+      if (_app case final app?) 'app': [app.number, app.name, app.entry.size],
+      if (_isGift) 'gift': true,
+      'hand': _hand,
       if (taking != null) ...taking.toJson(have: q['have']),
       'sends': {
         for (final t in g.sending.values)
@@ -558,6 +614,36 @@ class Guest {
 
   static Duration patience = const Duration(minutes: 3);
 
+  /// The last time something was put down on it.
+  int touched = 0;
+
+  StreamController<List<int>>? _ears;
+
+  /// Everything it is told from now on, starting with [first]. A page has one
+  /// of these; when it opens another, the one before is dead.
+  Stream<List<int>> listen(String first) {
+    unawaited(_ears?.close());
+    Timer? pulse;
+    late final StreamController<List<int>> ears;
+    ears = _ears = StreamController(
+      onListen: () {
+        tell(first);
+        // Finds out about a connection that is dead without knowing it.
+        pulse = Timer.periodic(
+          const Duration(seconds: 10),
+          (_) => ears.add(utf8.encode(':\n\n')),
+        );
+      },
+      onCancel: () {
+        pulse?.cancel();
+        if (_ears == ears) _ears = null;
+      },
+    );
+    return ears.stream;
+  }
+
+  void tell(String what) => _ears?.add(utf8.encode('data: $what\n\n'));
+
   bool _left = false;
 
   /// The page was closed, or something else was opened in its place. A download
@@ -568,6 +654,7 @@ class Guest {
   }
 
   void end() {
+    unawaited(_ears?.close());
     for (final t in sending.values) {
       t.cancelled(Problem.connectionLost);
     }
@@ -688,6 +775,7 @@ String disposition(String path, {required bool inline}) {
 }
 
 const _types = {
+  'apk': 'application/vnd.android.package-archive',
   'jpg': 'image/jpeg',
   'jpeg': 'image/jpeg',
   'png': 'image/png',

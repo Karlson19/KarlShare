@@ -1,7 +1,9 @@
 name: karlshare
 description: "Send files of any size straight to a device nearby, at the full speed of the Wi-Fi between them. No internet, no account, no cable."
 publish_to: none
-version: 2.0.0+20
+# Above 2020 for good: builds with --split-per-abi counted from there, and Android
+# never lets a lower number update a higher one.
+version: 2.0.0+2100
 
 environment:
   sdk: ^3.11.1

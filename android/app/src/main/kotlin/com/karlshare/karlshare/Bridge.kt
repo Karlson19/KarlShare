@@ -131,6 +131,7 @@ object Bridge : MethodChannel.MethodCallHandler {
 
             "apps" -> background(result) { apps.list() }
             "appIcon" -> background(result) { apps.icon(call.arguments as String) }
+            "self" -> background(result) { apps.self() }
             "install" -> background(result) { apps.install(call.arguments<List<String>>()!!) }
             else -> result.notImplemented()
         }

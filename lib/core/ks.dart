@@ -163,6 +163,7 @@ class Ks with WidgetsBindingObserver {
       unawaited(ks._onReceived(waiting));
     }
     unawaited(ks.refreshWifi());
+    unawaited(ks._findApp());
     unawaited(Android.instance.multicast(true));
     return ks;
   }
@@ -618,15 +619,46 @@ class Ks with WidgetsBindingObserver {
 
   // ---- devices without KarlShare -------------------------------------------
 
-  bool _doorOpen = false;
+  /// The screen that has it open. The one before may leave later than the next
+  /// one comes, and must not close it then.
+  Object? _doorOf;
+  bool get _doorOpen => _doorOf != null;
+
+  /// KarlShare itself, as something to give away. Null where that cannot be:
+  /// a computer has it when it was put next to the app.
+  final app = ValueNotifier<SourceItem?>(null);
+
+  Future<void> _findApp() async {
+    if (Platform.isAndroid) {
+      app.value = await Android.instance.self();
+      return;
+    }
+    final slash = Platform.pathSeparator;
+    final folder = File(Platform.resolvedExecutable).parent.path;
+    final apk = File('$folder${slash}data${slash}KarlShare.apk');
+    if (!Platform.isIOS && apk.existsSync()) {
+      app.value = SourceItem(location: apk.path, name: 'KarlShare.apk');
+    }
+  }
+
+  bool _isGift = false;
+
+  /// Takes it into the hand, or puts it back.
+  void hold(bool held) => send(HoldInHand(held));
 
   /// What is on the page, for whoever opens it.
   List<SourceItem> offered = const [];
   Map<String, PageFile>? _page;
 
   /// Opens a page on this device that any phone nearby can open in its browser.
-  Future<void> openDoor(List<SourceItem> items) async {
-    _doorOpen = true;
+  /// With [gift] it hands over KarlShare itself.
+  Future<void> openDoor(
+    Object screen,
+    List<SourceItem> items, {
+    bool gift = false,
+  }) async {
+    _doorOf = screen;
+    _isGift = gift;
     offered = items;
     _keepAwake();
     // Nobody is asked about each file that comes in through it.
@@ -649,13 +681,20 @@ class Ks with WidgetsBindingObserver {
   void _offer() {
     if (!_doorOpen || _page == null) return;
     send(
-      OpenDoor(items: offered, page: _page!, addresses: [?hosted.value?.ip]),
+      OpenDoor(
+        items: offered,
+        page: _page!,
+        addresses: [?hosted.value?.ip],
+        app: _isGift ? app.value : null,
+        isGift: _isGift,
+      ),
     );
   }
 
   /// What is moving still arrives; after that the page is gone.
-  void closeDoor() {
-    _doorOpen = false;
+  void closeDoor(Object screen) {
+    if (!identical(_doorOf, screen)) return;
+    _doorOf = null;
     offered = const [];
     send(const CloseDoor());
     _clearDoor();

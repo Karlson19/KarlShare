@@ -15,6 +15,7 @@ import 'package:karlshare/core/settings.dart';
 import 'package:karlshare/design/theme.dart';
 import 'package:karlshare/design/weave.dart';
 import 'package:karlshare/screens/door.dart';
+import 'package:karlshare/screens/give.dart';
 import 'package:karlshare/screens/history.dart';
 import 'package:karlshare/screens/home.dart';
 import 'package:karlshare/screens/line.dart';
@@ -337,11 +338,68 @@ Future<Widget> _ready(
   return Ready(r, onReady: () {});
 }
 
+/// Handing over KarlShare itself. [touched] is which hand it was put down from.
+GivePage give(
+  Ks ks, {
+  bool isHere = true,
+  int touched = 0,
+  int hand = 0,
+  List<GuestView> more = const [],
+}) {
+  ks
+    ..app.value = const SourceItem(location: '/base.apk', name: 'KarlShare.apk')
+    ..onEvent(
+      DoorChanged(
+        DoorView(
+          addresses: const ['192.168.1.20:8990'],
+          secret: 'kx77Eq8k8png',
+          digits: '482913',
+          guests: [
+            ...more,
+            if (isHere)
+              GuestView(
+                id: android.id,
+                name: android.name,
+                os: 'android',
+                here: true,
+                touched: touched,
+              ),
+          ],
+          fileCount: 0,
+          totalBytes: 0,
+          hand: hand,
+        ),
+      ),
+    );
+  return const GivePage();
+}
+
+/// An Android phone's browser.
+final android = person(31, 'Android phone', 'android');
+
+Parcel gets(Ks ks, TransferState state, double done) => transfer(
+  ks,
+  state,
+  id: 'app',
+  done: done,
+  files: 1,
+  peer: android,
+  viaBrowser: true,
+);
+
 final List<Scene> scenes = [
   ('welcome', (ks) => const Welcome()),
   (
     'home_alone',
     (ks) {
+      ks.onEvent(const PeersChanged([]));
+      return const Home();
+    },
+  ),
+  (
+    'home_alone_give',
+    (ks) {
+      give(ks);
       ks.onEvent(const PeersChanged([]));
       return const Home();
     },
@@ -483,6 +541,30 @@ final List<Scene> scenes = [
     },
   ),
   ('door_offline', (ks) => door(ks, addresses: const [])),
+  ('give_code', (ks) => give(ks, isHere: false)),
+  (
+    'give_join',
+    (ks) {
+      Ks.os = 'android';
+      ks.hosted.value = _direct;
+      return give(ks, isHere: false);
+    },
+  ),
+  ('give_cloth', (ks) => give(ks, more: _phones.take(1).toList())),
+  (
+    'give_moving',
+    (ks) {
+      gets(ks, TransferState.active, .43);
+      return give(ks, touched: 1);
+    },
+  ),
+  (
+    'give_done',
+    (ks) {
+      gets(ks, TransferState.completed, 1);
+      return give(ks, touched: 1);
+    },
+  ),
   (
     't_browser_asleep',
     (ks) => TransferPage(

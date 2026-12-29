@@ -120,6 +120,122 @@ class Drape {
     _quiet = 0;
   }
 
+  // ---- taken off the rod ---------------------------------------------------
+
+  /// How well each column holds on to the rod: 1 on it, 0 let go, and in
+  /// between on its way back.
+  late final Float64List _on = Float64List(cols)..fillRange(0, cols, 1);
+
+  /// Where each column started on its way back to the rod.
+  late final Float64List _from = Float64List(cols * 3);
+
+  /// The points the fingers have, each with its place next to them.
+  List<(int, double, double)> _held = const [];
+  double _handX = 0, _handY = 0;
+  double _bunch = 1;
+
+  /// How close together fingers get it.
+  static const _grip = .5;
+
+  bool get isHeld => _held.isNotEmpty;
+
+  /// Not, or not only, held by the rod.
+  bool get isAway => isHeld || pinned < cols;
+
+  /// How many columns still hang on the rod.
+  int get pinned => _on.where((v) => v == 1).length;
+
+  /// Fingers close on the cloth at ([px], [py]).
+  void grab(double px, double py, {double reach = 56}) {
+    _handX = px;
+    _handY = py;
+    _bunch = 1;
+    var nearest = cols, best = double.infinity;
+    final held = <(int, double, double)>[];
+    for (var c = 0; c < cols; c++) {
+      if (_on[c] != 1) _on[c] = 0; // Caught on its way back.
+    }
+    for (var i = cols; i < cols * rows; i++) {
+      final dx = _now[i * 3] - px, dy = _now[i * 3 + 1] - py;
+      final far = dx * dx + dy * dy;
+      if (far < best) {
+        best = far;
+        nearest = i;
+      }
+      if (far < reach * reach) held.add((i, dx, dy));
+    }
+    _held = held.isEmpty ? [(nearest, 0, 0)] : held;
+    _quiet = 0;
+  }
+
+  /// The fingers go to ([px], [py]).
+  void carry(double px, double py) {
+    _handX = px;
+    _handY = py;
+    _quiet = 0;
+  }
+
+  /// Leaves [n] columns on the rod. Those nearest to the fingers go first,
+  /// because that is where it is pulled hardest. Answers how many let go now.
+  int tear(int n) {
+    var gone = 0;
+    while (pinned > max(0, n)) {
+      var next = -1;
+      for (var c = 0; c < cols; c++) {
+        if (_on[c] != 1) continue;
+        if (next < 0 ||
+            (_pin[c * 2] - _handX).abs() < (_pin[next * 2] - _handX).abs()) {
+          next = c;
+        }
+      }
+      _on[next] = 0;
+      gone++;
+    }
+    if (gone > 0) _quiet = 0;
+    return gone;
+  }
+
+  /// The fingers let go. What had left the rod flies back to it.
+  void release() {
+    _held = const [];
+    for (var c = 0; c < cols; c++) {
+      if (_on[c] == 1) continue;
+      for (var a = 0; a < 3; a++) {
+        _from[c * 3 + a] = _now[c * 3 + a];
+      }
+      // One after the other, from where the fingers were.
+      final far = (_pin[c * 2] - _handX).abs() / width;
+      _on[c] = -.5 * min(1, far) - 1e-3;
+    }
+    _quiet = 0;
+  }
+
+  /// The way back to the rod: a throw that slows down as it arrives.
+  static double _throw(double t) => 1 - pow(1 - t, 3).toDouble();
+
+  void _hang() {
+    final p = _now;
+    for (var c = 0; c < cols; c++) {
+      final i = c * 3;
+      if (_held.isEmpty && _on[c] != 1) {
+        _on[c] = min(1, _on[c] + _tick / .42);
+      } else if (_on[c] == 0) {
+        continue; // It is in the hand, with nothing to hold it up here.
+      }
+      final t = _throw(_on[c].clamp(0, 1)), z = _pin[c * 2 + 1] * _hold;
+      p[i] = _from[i] + (_pin[c * 2] - _from[i]) * t;
+      p[i + 1] = _from[i + 1] * (1 - t);
+      p[i + 2] = _from[i + 2] + (z - _from[i + 2]) * t;
+    }
+  }
+
+  void _follow() {
+    for (final (i, dx, dy) in _held) {
+      _now[i * 3] = _handX + dx * _bunch;
+      _now[i * 3 + 1] = _handY + dy * _bunch;
+    }
+  }
+
   static const _tick = 1 / 60;
   static const _gravity = 1900 * _tick * _tick;
   double _left = 0;
@@ -148,7 +264,14 @@ class Drape {
     _wind *= .965;
     final windX = _wind * .22, windZ = _wind * .5;
     var fastest = 0.0;
-    for (var i = cols * 3; i < p.length; i += 3) {
+    // Off the rod, nothing calls it back to its old place.
+    final memory = pinned / cols;
+    // And it can be gathered as closely as a hand does.
+    final stiff = .3 + .7 * memory;
+    // Fingers that pull gather it between them.
+    if (isHeld && _bunch > _grip) _bunch = max(_grip, _bunch - _tick * 2);
+    for (var i = 0; i < p.length; i += 3) {
+      if (i < cols * 3 && (_on[i ~/ 3] != 0 || !isHeld)) continue;
       final low = (i ~/ (cols * 3)) / rows;
       for (var a = 0; a < 3; a++) {
         final v = (p[i + a] - q[i + a]) * .975;
@@ -159,43 +282,62 @@ class Drape {
       // Cloth remembers how it was folded, faintly, and that is what brings it
       // back in order however roughly it was handled.
       final c = i ~/ 3 % cols;
-      p[i] += windX * low + (_pin[c * 2] - p[i]) * .006;
+      p[i] += windX * low + (_pin[c * 2] - p[i]) * .006 * memory;
       p[i + 1] += _gravity;
+      // Thrown up to the rod, it does not go past it.
+      if (memory < 1 && !isHeld && p[i + 1] < 0) p[i + 1] = q[i + 1] = 0;
       p[i + 2] +=
           windZ * low * (.6 + .4 * sin(p[i] * .05 + _wind * 3)) +
           (_pin[c * 2 + 1] * _hold - p[i + 2]) * .02;
     }
-    for (var c = 0; c < cols; c++) {
-      p[c * 3] = _pin[c * 2];
-      p[c * 3 + 1] = 0;
-      p[c * 3 + 2] = _pin[c * 2 + 1] * _hold;
-    }
+    _hang();
+    _follow();
     for (var n = 0; n < 5; n++) {
       for (var r = 0; r < rows; r++) {
         final row = r * cols;
         for (var c = 0; c < cols; c++) {
           final i = row + c;
           // Down first: the thread above carries the weight.
-          if (r > 0) _pull(i - cols, i, down, r == 1 ? 0 : .35);
-          if (c > 0 && r > 0) _pull(i - 1, i, _dx, .5);
-          if (c > 1 && r > 0) _soften(i - 2, i, _dx * 2);
+          if (r > 0) _pull(i - cols, i, down, r > 1 || _isLoose(c) ? .35 : 0);
+          if (r == 0) {
+            // On the rod nothing pulls them together.
+            if (c == 0 || !_isLoose(c) && !_isLoose(c - 1)) continue;
+            _pull(
+              i - 1,
+              i,
+              _dx,
+              !_isLoose(c)
+                  ? 1
+                  : _isLoose(c - 1)
+                  ? .5
+                  : 0,
+            );
+            continue;
+          }
+          if (c > 0) _pull(i - 1, i, _dx, .5, stiff);
+          if (c > 1 && memory > 0) _soften(i - 2, i, _dx * 2);
         }
       }
+      _follow();
     }
     _quiet = fastest < .035 && _wind.abs() < .02 && _hold == 1 && _out == 1
         ? _quiet + 1
         : 0;
+    if (isHeld || memory < 1) _quiet = 0;
   }
+
+  /// In the air, held up by nothing but the rest of the cloth.
+  bool _isLoose(int column) => _on[column] == 0 && isHeld;
 
   /// Threads do not stretch. [up] is how much of the correction the first
   /// point takes; the rest goes to the second.
-  void _pull(int a, int b, double rest, double up) {
+  void _pull(int a, int b, double rest, double up, [double stiff = 1]) {
     final p = _now;
     final i = a * 3, j = b * 3;
     final dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2];
     final d = sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1e-6) return;
-    final f = (d - rest) / d;
+    final f = (d - rest) / d * (d < rest ? stiff : 1);
     p[i] += dx * f * up;
     p[i + 1] += dy * f * up;
     p[i + 2] += dz * f * up;

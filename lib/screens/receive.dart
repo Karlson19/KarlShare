@@ -6,6 +6,7 @@ import '../design/parts.dart';
 import '../design/theme.dart';
 import 'code.dart';
 import 'door.dart';
+import 'give.dart';
 import 'ready.dart';
 import 'scan.dart';
 
@@ -52,6 +53,7 @@ class _ReceiveState extends State<Receive> with MakesWifi {
         ks.me,
         ks.wifi,
         ks.settings,
+        ks.app,
       ]),
       builder: (context, _) => CodeWall(
         title: 'Ready to receive',
@@ -89,6 +91,20 @@ class _ReceiveState extends State<Receive> with MakesWifi {
         'Or from anything else without KarlShare. It opens a page instead.',
         style: support,
       ),
+      if (ks.app.value != null) ...[
+        const SizedBox(height: 16),
+        KsButton(
+          'Give KarlShare',
+          kind: Kind.tone,
+          onWall: true,
+          onPressed: making ? null : () => openGive(context),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Puts the app on an Android phone, straight from this one.',
+          style: support,
+        ),
+      ],
     ];
     if (hosted != null) {
       return [

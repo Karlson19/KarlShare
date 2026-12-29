@@ -105,8 +105,10 @@ main { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: col
   filter: blur(11px);
   transform-origin: top;
   opacity: 0;
+  transition: opacity 240ms var(--out);
 }
-.cloth-canvas.there + .cloth-shade { opacity: 1; }
+/* Off the rod, it can be anywhere on the screen. */
+.away .cloth-canvas { position: fixed; z-index: 5; left: 0; top: 0; }
 .loom { position: absolute; inset: 22px 0 0; width: 100%; height: calc(100% - 22px); }
 
 .words {
@@ -379,6 +381,41 @@ footer p { max-width: 44em; text-wrap: pretty; }
 @media (max-height: 480px) and (max-width: 839px) {
   .stage { height: 110px; }
 }
+
+/* ---- from hand to hand ---- */
+
+@media (max-width: 839px) {
+  /* The cloth is what it is about, and the whole screen can be touched. */
+  .gift .stage { height: clamp(150px, 40svh, 380px); }
+}
+.catch {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.steps { counter-reset: step; margin-top: 16px; display: flex; flex-direction: column; gap: 18px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 32px 1fr; column-gap: 14px; }
+.steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  background: var(--sunk);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.steps b { min-height: 32px; display: flex; align-items: center; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; }
+.steps span { grid-column: 2; font-size: .9375rem; line-height: 1.45; color: var(--ink2); text-wrap: pretty; }
+details p { padding: 0 18px 18px; font-size: .9375rem; line-height: 1.45; color: var(--ink2); text-wrap: pretty; }
+details p + p { margin-top: -8px; }
+#install details { margin-top: 24px; }
 
 .wall.over { outline: 3px solid var(--primary); outline-offset: -9px; }
 
