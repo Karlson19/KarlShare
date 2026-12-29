@@ -129,24 +129,74 @@ class Discovery {
           .toList();
 
   Future<void> start() async {
-    try {
-      _listener = await RawDatagramSocket.bind(
-        InternetAddress.anyIPv4,
-        listenPort,
-        reuseAddress: true,
-      );
-      _listener!
-        ..broadcastEnabled = true
-        ..readEventsEnabled = true
-        ..listen((e) => _receive(_listener, e), onError: (Object _) {});
-    } on SocketException {
-      // Another program owns the port. We can still ask and be answered.
-    }
+    await _listen();
     await refresh();
     _beat = Timer.periodic(
       const Duration(milliseconds: 2500),
       (_) => _onBeat(),
     );
+  }
+
+  // Dart closes a socket for good when a single message could not be sent, for
+  // example while the Wi-Fi is gone for a moment. Without opening again by
+  // themselves, both kinds of socket would be silent from then on.
+
+  Future<void> _listen() async {
+    if (_listener != null || _stopped) return;
+    try {
+      final l = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        listenPort,
+        reuseAddress: true,
+      );
+      if (_listener != null || _stopped) return l.close();
+      _listener = l
+        ..broadcastEnabled = true
+        ..readEventsEnabled = true
+        ..listen(
+          (e) => _receive(l, e),
+          onError: (Object _) {},
+          onDone: () {
+            if (!identical(_listener, l)) return;
+            _listener = null;
+            unawaited(_listen());
+          },
+        );
+      _joinGroup();
+    } on SocketException {
+      // Another program owns the port. We can still ask and be answered, and
+      // the next refresh tries again.
+    }
+  }
+
+  Future<void> _speakFrom(String address) async {
+    if (_senders.containsKey(address) || _stopped) return;
+    try {
+      final s = await RawDatagramSocket.bind(InternetAddress(address), 0);
+      if (_senders.containsKey(address) || _stopped) return s.close();
+      _senders[address] = s
+        ..broadcastEnabled = true
+        ..multicastHops = 1
+        ..listen(
+          (e) => _receive(s, e),
+          onError: (Object _) {},
+          onDone: () {
+            if (!identical(_senders[address], s)) return;
+            _senders.remove(address);
+            unawaited(_speakFrom(address));
+          },
+        );
+    } on SocketException {
+      // The address went away between listing and binding.
+    }
+  }
+
+  /// For tests: what Dart does after a message that could not be sent.
+  void closeSockets() {
+    _listener?.close();
+    for (final s in _senders.values) {
+      s.close();
+    }
   }
 
   /// Re-reads the network and announces straight away.
@@ -158,20 +208,11 @@ class Discovery {
     for (final gone in _senders.keys.toSet().difference(now.toSet())) {
       _senders.remove(gone)?.close();
     }
+    await _listen();
     for (final a in now) {
-      if (_senders.containsKey(a)) continue;
-      try {
-        final s = await RawDatagramSocket.bind(InternetAddress(a), 0);
-        if (_stopped) return s.close();
-        s
-          ..broadcastEnabled = true
-          ..multicastHops = 1
-          ..listen((e) => _receive(s, e), onError: (Object _) {});
-        _senders[a] = s;
-      } on SocketException {
-        // The address went away between listing and binding.
-      }
+      await _speakFrom(a);
     }
+    if (_stopped) return;
     if (before.join() != now.join()) {
       _joinGroup();
       onChanged();
@@ -339,12 +380,14 @@ class Discovery {
     _sweeping = true;
     try {
       final data = _visible ? _beacon('who') : _anonymousQuestion;
-      for (final MapEntry(key: own, value: s) in _senders.entries.toList()) {
+      for (final own in _senders.keys.toList()) {
         final net = own.substring(0, own.lastIndexOf('.'));
         for (var host = 1; host < 255; host++) {
           if (!_looking || _stopped) return;
           final to = '$net.$host';
-          if (to != own) _sendTo(s, data, InternetAddress(to));
+          // Asked for each time: it may be another one by now.
+          final s = _senders[own];
+          if (s != null && to != own) _sendTo(s, data, InternetAddress(to));
           if (host % 16 == 0) {
             await Future<void>.delayed(const Duration(milliseconds: 15));
           }

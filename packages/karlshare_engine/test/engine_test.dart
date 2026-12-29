@@ -153,6 +153,36 @@ void main() {
     }, testOn: 'linux || mac-os');
   });
 
+  test('one message that could not be sent does not make it silent', () async {
+    if ((await ownAddresses()).isEmpty) {
+      return markTestSkipped('This computer is on no network.');
+    }
+    final free = await RawDatagramSocket.bind('0.0.0.0', 0);
+    final port = free.port;
+    free.close();
+    Discovery device(String id) => Discovery(
+      id: id * 32,
+      name: id,
+      os: 'linux',
+      port: 1,
+      onChanged: () {},
+      onCalled: (_, _, _) {},
+      listenPort: port,
+    );
+    final a = device('aa'), b = device('bb');
+    addTearDown(a.stop);
+    addTearDown(b.stop);
+    await a.start();
+    a.closeSockets();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await b.start();
+    final late = DateTime.now().add(const Duration(seconds: 8));
+    while (a.devices.isEmpty || b.devices.isEmpty) {
+      expect(DateTime.now().isBefore(late), true, reason: 'still silent');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
+
   group('one that cannot be dialled', () {
     late int beacons, shut;
 
@@ -170,20 +200,8 @@ void main() {
     });
 
     Future<(Device, Device)> meet() async {
-      Future<Device> ama() => Device.start('ama', beacons: beacons);
-      Future<Device> kofi() =>
-          Device.start('kofi', beacons: beacons, door: shut);
-      // Two on one computer share the port for beacons, and only one of them
-      // gets what is sent to it: the first on a Mac, elsewhere the last. Here
-      // that has to be kofi.
-      final Device a, b;
-      if (Platform.isMacOS) {
-        b = await kofi();
-        a = await ama();
-      } else {
-        a = await ama();
-        b = await kofi();
-      }
+      final a = await Device.start('ama', beacons: beacons);
+      final b = await Device.start('kofi', beacons: beacons, door: shut);
       await a.until(
         () => a.peers.any((p) => p.id == b.engine.id && p.nearby),
         what: 'seeing kofi',
