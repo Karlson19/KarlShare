@@ -654,7 +654,10 @@ class Ks with WidgetsBindingObserver {
     }
     final slash = Platform.pathSeparator;
     final folder = File(Platform.resolvedExecutable).parent.path;
-    final apk = File('$folder${slash}data${slash}KarlShare.apk');
+    // A Mac allows nothing but programs next to the program.
+    final apk = Platform.isMacOS
+        ? File('${File(folder).parent.path}/Resources/KarlShare.apk')
+        : File('$folder${slash}data${slash}KarlShare.apk');
     if (!Platform.isIOS && apk.existsSync()) {
       app.value = SourceItem(location: apk.path, name: 'KarlShare.apk');
     }
