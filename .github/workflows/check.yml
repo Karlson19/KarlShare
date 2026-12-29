@@ -174,5 +174,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - if: runner.os == 'macOS' # The newest one, which the plugins expect.
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - run: flutter pub get
       - run: flutter build ${{ matrix.build }}

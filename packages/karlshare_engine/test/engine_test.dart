@@ -170,8 +170,20 @@ void main() {
     });
 
     Future<(Device, Device)> meet() async {
-      final a = await Device.start('ama', beacons: beacons);
-      final b = await Device.start('kofi', beacons: beacons, door: shut);
+      Future<Device> ama() => Device.start('ama', beacons: beacons);
+      Future<Device> kofi() =>
+          Device.start('kofi', beacons: beacons, door: shut);
+      // Two on one computer share the port for beacons, and only one of them
+      // gets what is sent to it: the first on a Mac, elsewhere the last. Here
+      // that has to be kofi.
+      final Device a, b;
+      if (Platform.isMacOS) {
+        b = await kofi();
+        a = await ama();
+      } else {
+        a = await ama();
+        b = await kofi();
+      }
       await a.until(
         () => a.peers.any((p) => p.id == b.engine.id && p.nearby),
         what: 'seeing kofi',

@@ -159,6 +159,17 @@ class SelfInfo {
   final bool aes;
 }
 
+/// Small messages leave without waiting for more. Only an optimisation, and one
+/// a Mac refuses when the other side has just hung up, with an error that is not
+/// even a [SocketException]. Whoever reads next is told in the usual way.
+void sendAtOnce(bool Function(SocketOption, bool) setOption) {
+  try {
+    setOption(SocketOption.tcpNoDelay, true);
+  } on Object {
+    // It works without.
+  }
+}
+
 /// An authenticated connection to one other device. Both ends know for certain
 /// which key the other holds.
 class Link {
@@ -322,7 +333,7 @@ class Link {
     Uint8List? secret,
     bool Function(String) knows,
   ) async {
-    socket.setOption(SocketOption.tcpNoDelay, true);
+    sendAtOnce(socket.setOption);
     final me = self.identity;
     final cert = socket.peerCertificate?.der;
     if (cert == null) throw const LinkFailure(Problem.internal, 'no cert');
@@ -414,11 +425,11 @@ class Link {
     final String address;
     try {
       address = socket.remoteAddress.address;
-      socket.setOption(SocketOption.tcpNoDelay, true);
     } on SocketException catch (e) {
       socket.destroy();
       throw LinkFailure(Problem.unreachable, '$e');
     }
+    sendAtOnce(socket.setOption);
     final frames = _Frames(socket);
     try {
       return await _welcome(

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'crypto.dart';
+import 'link.dart' show sendAtOnce;
 import 'model.dart';
 import 'posix.dart';
 import 'xxh64.dart';
@@ -510,11 +511,7 @@ abstract class _Stream {
   int get sid => session.open.session;
 
   void start(StreamSubscription<RawSocketEvent>? events) {
-    try {
-      socket.setOption(SocketOption.tcpNoDelay, true);
-    } on SocketException {
-      // Only an optimisation.
-    }
+    sendAtOnce(socket.setOption);
     if (events != null) {
       _events = events
         ..onData(_onEvent)
