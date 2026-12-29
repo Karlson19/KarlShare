@@ -15,7 +15,7 @@ between you. No internet, no account, no cable.
 |---|---|
 | Android 7 or later | [karlshare.apk](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare.apk) |
 | Windows 10 or 11 | [karlshare-windows-setup.exe](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-windows-setup.exe) |
-| Mac | [karlshare-macos.dmg](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-macos.dmg) |
+| Mac, macOS 12 or later | [karlshare-macos.dmg](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-macos.dmg) |
 | Ubuntu, Mint, Debian | [karlshare-linux.deb](https://github.com/Karlson19/KarlShare/releases/latest/download/karlshare-linux.deb) |
 | iPhone, iPad | nothing to install, see [below](#to-and-from-an-iphone-without-an-app) |
 
@@ -112,11 +112,11 @@ share.
 | Linux | yes | yes | yes, on a virtual screen |
 | Android | yes | by transfers to and from Linux | on an emulator and one Samsung phone |
 | Windows | yes | yes | installed and opened on a test machine |
-| macOS | not tried yet | not yet | no |
-| iPhone, iPad (the app) | not tried yet | not yet | no |
+| macOS 12 or later | yes | yes | installed and opened on a test machine |
+| iPhone, iPad (the app) | yes | not yet | no, and only Apple's store could hand it out |
 | iPhone (the page) | needs nothing | yes | in Safari's engine on Linux, not on an iPhone yet |
 
-The last three cannot be built on the Linux machine this was written on. The
+Windows, macOS and iOS cannot be built on the Linux machine this was written on. The
 [Check workflow](.github/workflows/check.yml) builds them, and runs the engine's
 tests on Windows and macOS.
 
