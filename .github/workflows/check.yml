@@ -1,181 +1,48 @@
-name: Check
-
+name: Probe
 on:
   push:
-    branches: [main, "rebuild/**"]
-    # Also packs the APK of that release into the computer versions, and puts them
-    # on the release. It has to be a draft by then, with karlshare.apk on it: only
-    # its owner has the key to sign that.
-    tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
-
+    branches: ["rebuild/mac-probe"]
 permissions:
   contents: read
-
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  FLUTTER: 3.50.3
-
+  actions: read
 jobs:
-  # The engine's own tests, on every system whose files and sockets it uses.
-  # Windows and macOS are here because they cannot be tried on the machine this
-  # was written on.
-  engine:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: packages/karlshare_engine
+  net:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: ${{ env.FLUTTER }}
+          flutter-version: 3.50.3
           cache: true
-      - run: dart pub get
-      - run: dart analyze
-      - run: dart test --reporter expanded
-
-  app:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+      - run: dart packages/karlshare_engine/tool/probe.dart
+  look:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - uses: actions/download-artifact@v8
         with:
-          flutter-version: ${{ env.FLUTTER }}
-          cache: true
-      - run: flutter pub get
-      - run: flutter analyze lib test # The engine sees to itself, above.
-      - run: flutter test
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screens
-          path: build/screens
-
-  # Installs each one the way people do, opens it, and takes a picture.
-  computers:
-    permissions:
-      contents: write # For a release: drafts are hidden from everything less.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: windows
-            os: windows-latest
-          - name: macos
-            os: macos-15-intel # Often free sooner, and the app is made for both kinds.
-          # The oldest one there is, so that it also runs on older systems.
-          - name: linux
-            os: ubuntu-22.04
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: ${{ env.FLUTTER }}
-          cache: true
-      - if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: gh release download "$GITHUB_REF_NAME" --pattern karlshare.apk
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - if: matrix.name == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev xvfb imagemagick
-      - run: flutter pub get
-      - run: flutter build ${{ matrix.name }} --release
-
-      - name: Pack for Windows
-        if: matrix.name == 'windows'
-        shell: pwsh
-        run: |
-          tool/release/windows.ps1 $(if (Test-Path karlshare.apk) { 'karlshare.apk' })
-      - name: Pack for macOS and Linux
-        if: matrix.name != 'windows'
-        run: tool/release/${{ matrix.name }}.sh $(ls karlshare.apk 2>/dev/null)
-
-      - name: Open it on Windows
-        if: matrix.name == 'windows'
-        shell: pwsh
-        run: |
-          Start-Process dist/karlshare-windows-setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
-          $app = Start-Process "$env:LOCALAPPDATA\Programs\KarlShare\karlshare.exe" -PassThru
-          Start-Sleep 20
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($p).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $p.Save("$pwd\opened.png")
-          $app.Refresh()
-          if ($app.HasExited) { throw "It closed by itself: $($app.ExitCode)" }
-          Get-NetTCPConnection -State Listen -LocalPort 8988
-      - name: Open it on macOS
-        if: matrix.name == 'macos'
-        run: |
-          hdiutil attach dist/karlshare-macos.dmg
+          name: karlshare-macos
+          run-id: 52569396460
+          github-token: ${{ github.token }}
+      - run: |
+          hdiutil attach karlshare-macos.dmg
           cp -R /Volumes/KarlShare/KarlShare.app /Applications/
-          caffeinate -d -u -t 60 & # The screen sleeps, and a picture of it is black.
+          ls -la /Applications/KarlShare.app/Contents/Resources | head
+          screencapture -x before.png; ls -la before.png
           open /Applications/KarlShare.app
-          sleep 20
-          screencapture -x opened.png || true
-          pgrep -fl KarlShare.app
-          lsof -nP -iTCP:8988 -sTCP:LISTEN
-      - name: Open it on Linux
-        if: matrix.name == 'linux'
-        run: |
-          sudo apt-get install -y ./dist/karlshare-linux.deb
-          xvfb-run -s '-screen 0 1280x800x24' bash -c 'karlshare & sleep 20; import -window root opened.png; pgrep -a karlshare && ss -ltn | grep 8988'
-
+          sleep 25
+          cat > w.swift <<'S'
+          import CoreGraphics
+          let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]]
+          for w in l where ((w["kCGWindowOwnerName"] as? String) ?? "").lowercased().contains("karlshare") { print(w["kCGWindowNumber"]!, w["kCGWindowIsOnscreen"] ?? "off", w["kCGWindowBounds"]!) }
+          for w in l where (w["kCGWindowLayer"] as? Int ?? 0) != 0 && (w["kCGWindowIsOnscreen"] as? Bool ?? false) { print("  over:", w["kCGWindowOwnerName"] ?? "?", w["kCGWindowLayer"]!, w["kCGWindowBounds"]!) }
+          S
+          swift w.swift | tee w.txt
+          for id in $(grep -v over w.txt | awk '{print $1}'); do screencapture -x -o -l $id window-$id.png || true; done
+          screencapture -x after.png; ls -la *.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: opened-${{ matrix.name }}
-          path: opened.png
-      - uses: actions/upload-artifact@v7
-        with:
-          name: karlshare-${{ matrix.name }}
-          path: dist
-      # Publishing the draft is up to its owner.
-      - if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  # Building proves that these compile and link, not that they work.
-  phones:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            build: apk --release --target-platform android-arm,android-arm64
-          - os: macos-15-intel
-            build: ios --release --no-codesign
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          flutter-version: ${{ env.FLUTTER }}
-          cache: true
-      - if: runner.os == 'Linux'
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - if: runner.os == 'macOS' # The newest one, which the plugins expect.
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
-      - run: flutter pub get
-      - run: flutter build ${{ matrix.build }}
+          name: look
+          path: "*.png"
